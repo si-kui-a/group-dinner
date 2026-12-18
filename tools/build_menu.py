@@ -4,13 +4,13 @@ Usage: python tools/build_menu.py PATH_TO_TXT
 The txt is the single source of prices; the site never hand-edits menu-data.js.
 """
 import json
-import re
 import sys
 from pathlib import Path
 
-# heading keyword -> (floor, kind); order matters (first match wins)
+# heading keyword -> (floor, kind); order matters (first match wins).
+# Food is one shared menu for both floors ("all"); drinks are priced per floor.
 SECTIONS = [
-    ("2樓 KTV 菜單", "2", "food"),
+    ("2樓 KTV 菜單", "all", "food"),
     ("1F 舞廳 酒水單", "1", "drink"),
     ("2F KTV 酒水單", "2", "drink"),
 ]
@@ -30,7 +30,8 @@ def parse(text):
         cat, code, name, price = cells
         if cat in SKIP_CATEGORIES:
             continue
-        items.append({"id": f"{ctx[0]}-{code}", "floor": ctx[0], "kind": ctx[1],
+        prefix = "F" if ctx[0] == "all" else ctx[0]
+        items.append({"id": f"{prefix}-{code}", "floor": ctx[0], "kind": ctx[1],
                       "cat": cat, "name": name, "price": int(price)})
     return items
 

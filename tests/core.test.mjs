@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { median, withFee, plan, availability, commonDays, dateRange, isBlocked } from "../core.js";
 
 const menu = [
-  { id: "2-a", floor: "2", kind: "food", cat: "x", name: "A", price: 350 },
-  { id: "2-b", floor: "2", kind: "food", cat: "x", name: "B", price: 200 },
+  { id: "F-a", floor: "all", kind: "food", cat: "x", name: "A", price: 350 },
+  { id: "F-b", floor: "all", kind: "food", cat: "x", name: "B", price: 200 },
   { id: "2-c", floor: "2", kind: "drink", cat: "y", name: "C", price: 65 },
   { id: "1-d", floor: "1", kind: "drink", cat: "y", name: "D", price: 600 },
 ];
@@ -19,24 +19,24 @@ test("median rounds even counts down", () => {
 test("service fee is rounded per line", () => assert.equal(withFee(65), 72));
 
 test("lines add up to total and per-person covers it", () => {
-  const ppl = [P("a", { dishes: ["2-a", "2-b"] }), P("b", { dishes: ["2-a"] }), P("c", { dishes: ["2-c"] })];
+  const ppl = [P("a", { dishes: ["F-a", "F-b"] }), P("b", { dishes: ["F-a"] }), P("c", { dishes: ["2-c"] })];
   const r = plan("2", ppl, menu, { hours: 3 });
   assert.equal(r.total, r.room + r.hostess + Math.max(r.head, r.itemsSum));
   assert.ok(r.perPerson * r.n >= r.total);
-  assert.equal(r.picked[0].id, "2-a"); // most votes first
+  assert.equal(r.picked[0].id, "F-a"); // most votes first
 });
 
 test("budget cap stops picking; skipped are reported", () => {
   // 1 person: room 3x1200 with fee = 3960; B (220 w/ fee) fits under 4300, A (385) then does not
-  const ppl = [P("a", { budget: 4300, dishes: ["2-a", "2-b"] })];
+  const ppl = [P("a", { budget: 4300, dishes: ["F-a", "F-b"] })];
   const r = plan("2", ppl, menu, { hours: 3 });
   assert.ok(r.total <= 4300);
-  assert.deepEqual(r.picked.map((m) => m.id), ["2-b"]);
-  assert.deepEqual(r.skipped.map((m) => m.id), ["2-a"]);
+  assert.deepEqual(r.picked.map((m) => m.id), ["F-b"]);
+  assert.deepEqual(r.skipped.map((m) => m.id), ["F-a"]);
 });
 
 test("early bird: 1h room, food half price", () => {
-  const r = plan("2", [P("a", { dishes: ["2-a"] })], menu, { early: true, hours: 3 });
+  const r = plan("2", [P("a", { dishes: ["F-a"] })], menu, { early: true, hours: 3 });
   assert.equal(r.hours, 1);
   assert.equal(r.picked[0].line, withFee(175));
 });
@@ -53,10 +53,10 @@ test("floor 'any' counts for both floors; no voters -> null", () => {
 
 test("availability: weekday and date rules combine", () => {
   const dates = dateRange(new Date(2026, 11, 21), 7); // 2026-12-21 is a Monday
-  const a = P("a", { offWeek: { 1: ["noon", "early", "eve", "late"] } });
+  const a = P("a", { offWeek: { 1: ["noon", "early", "eve"] } });
   const b = P("b", { offDates: { "2026-12-22": ["eve"] } });
   assert.ok(isBlocked(a, "2026-12-21", "eve"));
   const days = commonDays(availability([a, b], dates));
   assert.ok(!days.find((d) => d.date === "2026-12-21"));
-  assert.deepEqual(days.find((d) => d.date === "2026-12-22").slots, ["noon", "early", "late"]);
+  assert.deepEqual(days.find((d) => d.date === "2026-12-22").slots, ["noon", "early"]);
 });
