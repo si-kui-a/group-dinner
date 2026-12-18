@@ -16,7 +16,7 @@ export function createStore(room) {
     // Exponential backoff: the free tier can briefly rate-limit.
     for (let i = 0; i < 3; i++) {
       try {
-        const res = await fetch(base + path, { ...opts, headers: { ...headers, ...(opts.headers || {}) } });
+        const res = await fetch(base + path, { ...opts, cache: "no-store", headers: { ...headers, ...(opts.headers || {}) } });
         if (res.ok) return res.status === 204 ? null : res.json().catch(() => null);
         if (res.status < 500 && res.status !== 429) throw new Error(`HTTP ${res.status}`);
       } catch (e) {
