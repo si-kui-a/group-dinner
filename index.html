@@ -35,7 +35,7 @@
   <section>
     <h2>1 暱稱</h2>
     <input id="nick" maxlength="20" placeholder="自己取一個，例如：小圓" autocomplete="off">
-    <p class="note">同暱稱會覆蓋同名的人，請避免重複。</p>
+    <p class="note">暱稱不可與已送出的人重複。</p>
   </section>
 
   <section id="when">
@@ -66,6 +66,13 @@
     <h2>4 想吃／想喝</h2>
     <p class="note">價格已含一成服務費；底色越深、人數越多。餐點兩層共用，酒水依樓層分開。</p>
     <div id="menu"></div>
+  </section>
+
+  <section>
+    <h2>5 送出</h2>
+    <p class="note">下方「結果」會隨你的點選即時重算，但只是預覽；按送出才會存進資料庫，送出後不能再修改。</p>
+    <button type="button" id="submit" class="chip">送出最終選擇</button>
+    <p id="submitNote" class="note" aria-live="polite"></p>
   </section>
 
   <section>

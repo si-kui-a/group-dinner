@@ -66,6 +66,27 @@ export function nearMisses(rows, limit = 5) {
     .slice(0, limit);
 }
 
+// Top date+slot combos: fewest people blocked first, then most "preferred date" hearts, then earliest.
+export function topSlots(rows, people, limit = 5) {
+  const hearts = {};
+  people.forEach((p) => (p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + 1)));
+  return rows
+    .flatMap((r) => r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, hearts: hearts[r.date] || 0 })))
+    .sort((a, b) => a.blocked.length - b.blocked.length || b.hearts - a.hearts || a.date.localeCompare(b.date) || a.slot.localeCompare(b.slot))
+    .slice(0, limit);
+}
+
+// Ranked plan cards: 1F, 2F entering after 20:00, 2F entering before 20:00 (early bird).
+// Most voters first, then the lower per-person share. Floors nobody chose are left out.
+export function rankPlans(people, menu, cfg, limit = 3) {
+  const cands = [
+    plan("2", people, menu, { ...cfg, early: false }),
+    plan("2", people, menu, { ...cfg, early: true }),
+    plan("1", people, menu, { ...cfg, early: false }),
+  ].filter(Boolean);
+  return cands.sort((a, b) => b.n - a.n || a.perPerson - b.perPerson).slice(0, limit);
+}
+
 export function roomFee(floor, n) {
   if (floor === "2") return n <= 5 ? 1200 : n <= 10 ? 1700 : n <= 15 ? 2200 : 3500; // 3500 = VIP, 2020 official page
   return 0; // 1F is a dance hall: no room fee
