@@ -24,7 +24,7 @@ def parse(text):
         if line.startswith("##"):
             ctx = next(((f, k) for key, f, k in SECTIONS if key in line), None)
             continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        cells = [c.strip() for c in line.strip("| \t").split("|")]
         if ctx is None or len(cells) != 4 or not cells[3].isdigit():
             continue
         cat, code, name, price = cells
