@@ -97,7 +97,7 @@ const planCard = (r) => {
   const alts = alt ? `<p class="note">其他高票組合（同樣符合預算中位數）</p><ul>${alt}</ul>` : "";
   const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num" title="${m.votes} 票">♡ ${m.votes}</td><td class="num">${m.line}</td></tr>`).join("");
   const skip = r.skipped.length ? `<p class="note">超出預算、未列入：${r.skipped.map((m) => esc(m.name)).join("、")}</p>` : "";
-  const over = r.overBudget ? `<p class="warn">光是固定費用（包廂、人頭、公關）就超過人均中位數，請調高預算或換樓層。</p>` : "";
+  const over = r.overBudget ? `<p class="warn">固定費用（包廂、人頭、公關）已超過人均中位數，請調高預算或換樓層。</p>` : "";
   const lateOnes = r.early && r.earlyCount < r.n ? `<p class="warn">有 ${r.n - r.earlyCount} 人未勾選接受 20:00 前入場，此方案需他們提早到。</p>` : "";
   const head = `人頭費 200×${r.n}`;
   const credit = r.credit ? `<tr><td>人頭費抵餐飲</td><td></td><td class="num">−${r.credit}</td></tr>` : "";
@@ -138,7 +138,7 @@ function renderResults() {
   };
   const cmp = showCmp
     ? named.length
-      ? `${cmpLine("2")}${cmpLine("1")}<p class="note">早鳥只有餐點半價；2F 包廂另只算 1 小時。</p>`
+      ? `${cmpLine("2")}${cmpLine("1")}<p class="note">早鳥僅餐點半價；2F 包廂只算 1 小時。</p>`
       : '<p class="empty">尚無人填寫，無法比較。</p>'
     : "";
 
@@ -165,7 +165,7 @@ function renderResults() {
       ${chip("比較 20:00 前後入場", showCmp).replace("<button", '<button data-cmp="1"')}    </div>
     ${cmp}
     ${ranked.length ? ranked.map(planCard).join("") : '<p class="empty">尚無人填寫</p>'}
-    <p class="note">價格依自備文件（金錢豹.txt），實際以現場為準。</p>`;
+    <p class="note">價格以現場為準。</p>`;
 
   const count = (id) => named.filter((p) => p.dishes?.includes(id)).length;
   const top = Math.max(1, ...MENU.map((m) => count(m.id)));
@@ -187,9 +187,9 @@ async function poll() {
     people = rows.filter((r) => r.nick !== CONFIG_NICK);
     renderOffDate();
     renderResults();
-    $("mode").textContent = store.mode === "local" ? "目前為本機測試模式（尚未連線資料庫），資料只存在這個瀏覽器。" : "";
+    $("mode").textContent = store.mode === "local" ? "本機測試模式：資料只存在這個瀏覽器。" : "";
   } catch {
-    $("mode").textContent = "連線不穩，稍後自動重試。";
+    $("mode").textContent = "連線不穩，自動重試中。";
   }
 }
 
