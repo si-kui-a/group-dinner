@@ -1,0 +1,6 @@
+# 聚餐統計小站
+
+> 和朋友統計聚餐日期與時段、想吃的菜、人均預算上限的小工具；只供知道連結的朋友使用，不對外收錄。
+
+- [首頁](https://si-kui-a.github.io/group-dinner/): 填暱稱、標不行的時間、選樓層與預算、勾想吃的菜，即時排出符合預算的方案
+- [說明](https://github.com/si-kui-a/group-dinner/blob/main/README.md): 規則摘要與上線步驟
