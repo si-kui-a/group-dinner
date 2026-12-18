@@ -1,11 +1,13 @@
 // Pure logic (no DOM, no network) so it can be unit-tested with node.
 export const FEE = 1.1; // 10% service fee applies to every line
 export const CAP_HOURS = 3; // room fee is charged for at most 3 hours
+// Fillable window: 1/2 to 1/22 (2027), latest time 23:00.
+export const FIRST_DATE = "2027-01-02";
+export const LAST_DATE = "2027-01-22";
 export const SLOTS = [
-  { id: "noon", label: "午場 13–18" },
-  { id: "early", label: "早鳥 18–20" },
-  { id: "eve", label: "晚間 20–24" },
-  { id: "late", label: "深夜 24–05" },
+  { id: "noon", label: "13–18" },
+  { id: "early", label: "18–20" },
+  { id: "eve", label: "20–23" },
 ];
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
@@ -45,6 +47,11 @@ export function availability(people, dates) {
   }));
 }
 
+// A date anyone has marked as not possible (any slot, or its weekday) is dropped from the
+// fillable list, so nobody else can fill it in.
+export const openDates = (people, dates) =>
+  dates.filter((d) => !people.some((p) => (p.offDates?.[d]?.length || 0) > 0 || p.offWeek?.[weekdayOf(d)]?.length > 0));
+
 export const commonDays = (rows) =>
   rows
     .map((r) => ({ date: r.date, slots: r.slots.filter((s) => !s.blocked.length).map((s) => s.id) }))
@@ -61,7 +68,7 @@ export function nearMisses(rows, limit = 5) {
 
 export function roomFee(floor, n) {
   if (floor === "2") return n <= 5 ? 1200 : n <= 10 ? 1700 : n <= 15 ? 2200 : 3500; // 3500 = VIP, 2020 official page
-  return n <= 6 ? 600 : 800; // 1F small/large split by headcount is our assumption
+  return 0; // 1F is a dance hall: no room fee
 }
 
 // cfg: { hours, early, hostess } — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
@@ -71,7 +78,7 @@ export function plan(floor, people, menu, cfg) {
   if (!n) return null;
   const cap = median(voters.map((p) => p.budget).filter((b) => b > 0));
   const early = floor === "2" && !!cfg.early;
-  const hours = early ? 1 : Math.min(Math.max(cfg.hours || 3, 1), CAP_HOURS);
+  const hours = floor === "1" ? 0 : early ? 1 : Math.min(Math.max(cfg.hours || 3, 1), CAP_HOURS);
   const room = withFee(roomFee(floor, n) * hours);
   const head = withFee(200 * n);
   const hostess = withFee((floor === "2" ? 1800 : 260) * (cfg.hostess || 0));
@@ -80,7 +87,7 @@ export function plan(floor, people, menu, cfg) {
   const votes = {};
   voters.forEach((p) => (p.dishes || []).forEach((id) => (votes[id] = (votes[id] || 0) + 1)));
   const priced = menu
-    .filter((m) => m.floor === floor)
+    .filter((m) => m.floor === floor || m.floor === "all") // food is shared, drinks are per floor
     .map((m) => ({ ...m, votes: votes[m.id] || 0, line: withFee(m.price * (early && m.kind === "food" ? 0.5 : 1)) }));
   const spend = (sum) => (creditable ? Math.max(head, sum) : head + sum);
   const total = (sum) => room + hostess + spend(sum);

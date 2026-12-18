@@ -15,8 +15,10 @@ test("menu rows are well formed and ids unique", () => {
   const ids = new Set(MENU.map((x) => x.id));
   assert.equal(ids.size, MENU.length);
   for (const x of MENU) {
-    assert.ok(["1", "2"].includes(x.floor), x.id);
+    assert.ok(["1", "2", "all"].includes(x.floor), x.id);
     assert.ok(["food", "drink"].includes(x.kind), x.id);
+    // food is one shared menu; drinks are priced per floor
+    assert.equal(x.floor === "all", x.kind === "food", x.id);
     assert.ok(Number.isInteger(x.price) && x.price > 0, x.id);
   }
 });

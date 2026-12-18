@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, nearMisses, plan } from "./core.js";
+import { SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, nearMisses, plan, openDates } from "./core.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +17,8 @@ let cfg = { hours: 3, early: false, hostess: 0 };
 let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
 let timer = null;
-const dates = dateRange(new Date(), 56);
+const dates = dateRange(new Date(2027, 0, 2), 21); // 1/2 .. 1/22, matches FIRST_DATE..LAST_DATE in core.js
+let selDate = "";
 
 // ---- inputs (rendered once so polling never steals focus) ----
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
@@ -31,30 +32,41 @@ function renderWeek() {
   $("weekGrid").innerHTML = head + rows;
 }
 
+// A date anyone else has blocked is hidden; my own blocks stay visible so I can undo them.
 function renderOffDate() {
-  const d = $("offDate").value;
-  $("offSlots").innerHTML = d ? SLOTS.map((s) => `<button type="button" class="chip on-off" data-slot="${s.id}" aria-pressed="${!!me.offDates[d]?.includes(s.id)}">${esc(s.label)} 不行</button>`).join("") : "";
-  const list = Object.entries(me.offDates).filter(([, v]) => v.length).sort();
-  $("offList").innerHTML = list.map(([date, v]) => `<button type="button" class="chip" data-date="${date}" aria-pressed="false">${esc(date.slice(5))} ${v.map((x) => slotLabel(x).slice(0, 2)).join("/")} ✕</button>`).join("");
+  const others = people.filter((p) => p.nick && p.nick !== me.nick.trim());
+  const open = new Set(openDates(others, dates));
+  const mine = (d) => (me.offDates[d]?.length || 0) > 0;
+  const shown = dates.filter((d) => open.has(d) || mine(d));
+  if (selDate && !shown.includes(selDate)) selDate = "";
+  $("dateGrid").innerHTML = shown.map((d) => {
+    const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
+    return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
+  }).join("");
+  $("hiddenNote").textContent = shown.length < dates.length ? `已有人不行的 ${dates.length - shown.length} 天已自動隱藏，不必再填。` : "";
+  $("offSlots").innerHTML = selDate ? SLOTS.map((s) => `<button type="button" class="chip on-off" data-slot="${s.id}" aria-pressed="${!!me.offDates[selDate]?.includes(s.id)}">${esc(s.label)} 不行</button>`).join("") : "";
 }
 
 function renderFloor() {
   $("floorPick").innerHTML = FLOORS.map(([v, t]) => chip(t, me.floor === v).replace("<button", `<button data-floor="${v}"`)).join("");
 }
 
-function renderMenu() {
-  let html = "";
-  for (const floor of ["2", "1"]) {
-    html += `<details ${floor === "2" ? "open" : ""}><summary><b>${FLOOR_NAME[floor]}</b></summary>`;
-    let cat = "";
-    for (const m of MENU.filter((x) => x.floor === floor)) {
-      const c = `${m.kind === "food" ? "餐點" : "酒水"}・${m.cat}`;
-      if (c !== cat) html += `<div class="cat">${esc((cat = c))}</div>`;
-      html += `<div class="dish"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)} <span class="note" data-votes="${m.id}"></span></label><span class="price">${withFee(m.price)}</span></div>`;
-    }
-    html += "</details>";
+const dishRow = (m) => `<div class="dish" data-row="${m.id}"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)}</label><span class="votes" data-votes="${m.id}"></span><span class="price">${withFee(m.price)}</span></div>`;
+function group(items, withKind) {
+  let cat = "", html = "";
+  for (const m of items) {
+    const c = withKind ? `${m.kind === "food" ? "餐點" : "酒水"}・${m.cat}` : m.cat;
+    if (c !== cat) html += `<div class="cat">${esc((cat = c))}</div>`;
+    html += dishRow(m);
   }
-  $("menu").innerHTML = html;
+  return html;
+}
+function renderMenu() {
+  const food = MENU.filter((x) => x.floor === "all");
+  const drinks = (f) => MENU.filter((x) => x.floor === f);
+  $("menu").innerHTML =
+    `<details open><summary><b>餐點（1F、2F 共用）</b></summary>${group(food)}</details>` +
+    ["2", "1"].map((f) => `<details><summary><b>${FLOOR_NAME[f]} 酒水</b></summary>${group(drinks(f))}</details>`).join("");
 }
 
 // ---- results (re-rendered on every poll) ----
@@ -63,11 +75,11 @@ const planCard = (floor, shared) => {
   if (!r) return `<div class="card"><b>${FLOOR_NAME[floor]}</b><p class="empty">尚無人選此樓層</p></div>`;
   const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num">${m.votes} 票</td><td class="num">${m.line}</td></tr>`).join("");
   const skip = r.skipped.length ? `<p class="note">超出預算、未列入：${r.skipped.map((m) => esc(m.name)).join("、")}</p>` : "";
-  const over = r.overBudget ? `<p class="warn">光是包廂與人頭費就超過人均中位數，請調高預算或換樓層。</p>` : "";
+  const over = r.overBudget ? `<p class="warn">光是固定費用（包廂、人頭、公關）就超過人均中位數，請調高預算或換樓層。</p>` : "";
   const head = `人頭費 200×${r.n}`;
   const credit = r.credit ? `<tr><td>人頭費抵餐飲</td><td></td><td class="num">−${r.credit}</td></tr>` : "";
   return `<div class="card"><b>${FLOOR_NAME[floor]}</b>・${r.n} 人・預算中位數 ${r.cap ?? "—"}/人
-    <table><tr><td>包廂 ${r.hours} 小時</td><td></td><td class="num">${r.room}</td></tr>
+    <table>${floor === "1" ? "" : `<tr><td>包廂 ${r.hours} 小時</td><td></td><td class="num">${r.room}</td></tr>`}
     <tr><td>${head}</td><td></td><td class="num">${r.head}</td></tr>
     ${r.hostess ? `<tr><td>公關</td><td></td><td class="num">${r.hostess}</td></tr>` : ""}${rows}${credit}</table>
     <p><b>合計 ${r.total}・每人 ${r.perPerson}</b>（以上金額皆已含一成服務費；每人無條件進位）${r.creditable ? "。2F 人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。1F 人頭費不可抵餐飲"}</p>${over}${skip}</div>`;
@@ -104,16 +116,20 @@ function renderResults() {
     <h3>建議方案</h3>
     <div class="chips">
       ${chip("2F 早鳥（20:00 前）", cfg.early).replace("<button", '<button data-cfg="early"')}
-      ${chip("公關 +1 鐘", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
-      <label>包廂小時 <input id="hours" type="number" min="1" max="${CAP_HOURS}" value="${cfg.hours}" style="width:4rem"></label>
+      ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
+      <label>2F 包廂小時 <input id="hours" type="number" min="1" max="${CAP_HOURS}" value="${cfg.hours}" style="width:4rem"></label>
     </div>
     ${planCard("2", cfg)}${planCard("1", { ...cfg, early: false })}
-    <p class="note">1F 包廂分級（6 人以下 600／以上 800 每小時）為估算；2F 價格來自官網 2020 年資訊與自備文件，實際以現場為準。</p>`;
+    <p class="note">價格依自備文件（金錢豹.txt），實際以現場為準。</p>`;
 
+  const count = (id) => named.filter((p) => p.dishes?.includes(id)).length;
+  const top = Math.max(1, ...MENU.map((m) => count(m.id)));
   for (const m of MENU) {
-    const el = document.querySelector(`[data-votes="${m.id}"]`);
-    const v = named.filter((p) => p.dishes?.includes(m.id)).length;
-    if (el) el.textContent = v ? `(${v})` : "";
+    const v = count(m.id);
+    const row = document.querySelector(`[data-row="${m.id}"]`);
+    if (!row) continue;
+    row.style.setProperty("--v", v / top);
+    row.querySelector(".votes").textContent = v ? `${v} 人` : "";
   }
 }
 
@@ -124,6 +140,7 @@ async function poll() {
     const c = rows.find((r) => r.nick === CONFIG_NICK);
     if (c) cfg = { ...cfg, ...c };
     people = rows.filter((r) => r.nick !== CONFIG_NICK);
+    renderOffDate();
     if (document.activeElement?.id !== "hours") renderResults(); // don't steal focus while typing hours
     $("mode").textContent = store.mode === "local" ? "目前為本機測試模式（尚未連線資料庫），資料只存在這個瀏覽器。" : "";
   } catch {
@@ -159,12 +176,11 @@ document.addEventListener("click", (e) => {
     const d = b.dataset.wd;
     me.offWeek[d] = toggle(me.offWeek[d] || [], b.dataset.slot);
     renderWeek();
-  } else if (b.closest("#offSlots")) {
-    const d = $("offDate").value;
-    me.offDates[d] = toggle(me.offDates[d] || [], b.dataset.slot);
-    renderOffDate();
-  } else if (b.dataset.date) {
-    delete me.offDates[b.dataset.date];
+  } else if (b.dataset.pick) {
+    selDate = selDate === b.dataset.pick ? "" : b.dataset.pick;
+    return renderOffDate();
+  } else if (b.closest("#offSlots") && selDate) {
+    me.offDates[selDate] = toggle(me.offDates[selDate] || [], b.dataset.slot);
     renderOffDate();
   } else if (b.dataset.floor) {
     me.floor = b.dataset.floor;
@@ -186,7 +202,7 @@ document.addEventListener("change", (e) => {
   } else if (t.dataset.dish) {
     me.dishes = toggle(me.dishes, t.dataset.dish);
     queueSave();
-  } else if (t.id === "offDate") renderOffDate();
+  }
 });
 $("nick").addEventListener("input", (e) => { me.nick = e.target.value; queueSave(); });
 $("budget").addEventListener("input", (e) => { me.budget = +e.target.value > 0 ? +e.target.value : null; queueSave(); });
