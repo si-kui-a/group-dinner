@@ -45,7 +45,7 @@ function renderOffDate() {
     const blocked = !open.has(d);
     return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}"${blocked ? ' style="opacity:.55" title="已有人不行"' : ""}>${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
   }).join("");
-  $("hiddenNote").textContent = "";
+  $("hiddenNote").textContent = dates.length ? "" : "可填寫的日期（1/2–1/22）已全部過去，無法再標示不行的時間。";
   $("prefGrid").innerHTML = dates.filter((d) => open.has(d)).map((d) => {
     const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
     return `<button type="button" class="chip day" data-pref="${d}" aria-pressed="${!!me.prefDates?.includes(d)}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
