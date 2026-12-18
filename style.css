@@ -109,6 +109,24 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 #submit:hover { transform: translateY(-2px); }
 #submit:active { transform: translateY(3px); box-shadow: 0 3px 0 #5b9ce6; }
 #submitNote { text-align: center; }
+/* results: visual tags, lace list, plan cards (markup-only; no calc changes) */
+#results h3 { margin: 1.1rem 0 .5rem; padding-bottom: .25rem; border-bottom: 1px dashed var(--blue-light); }
+#results h3::before { content: "✦ "; color: var(--blue-main); }
+#results h3:nth-of-type(even)::before { content: "♡ "; color: var(--accent-pink); }
+#results ul { list-style: none; padding-left: 0; margin: 0; }
+#results ul li { margin: 8px 0; padding: .45rem .8rem; background: #f8fbff; border: 1px solid #e3f0ff; border-radius: 14px; }
+.tag { display: inline-block; padding: .1rem .8rem; border-radius: var(--radius-pill); background: #f0f7ff; border: 1px solid #c8e1ff; font-size: .9rem; }
+.tag b { color: var(--blue-deep); font-weight: 900; font-variant-numeric: tabular-nums; }
+.tag.ok { background: #e6f8f1; border-color: #bfe9d8; color: #3f8f73; font-size: .8rem; font-weight: 700; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin-bottom: .4rem; }
+.pill-title { padding: .15rem 1rem; border-radius: var(--radius-pill); color: #fff; background: linear-gradient(135deg, #a3d1ff, var(--blue-deep)); box-shadow: var(--shadow-btn); }
+.card .meta { font-size: .8rem; color: var(--text-muted); }
+.card td { border-bottom: 1px dashed #dcebff; }
+.card td.num { font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.total { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .6rem 0 .2rem; padding: .5rem .9rem; border-radius: 14px; background: #f2f8ff; }
+.total b { font-size: 1.3rem; color: var(--blue-deep); font-variant-numeric: tabular-nums; }
+.over { margin: .6rem 0; padding: 10px 14px; background: #fff2f7; border: 1.5px solid #ffd1e3; border-radius: 14px; color: #c25e83; }
+#results .chip[data-cfg][aria-pressed=true] { box-shadow: 0 4px 10px rgba(91, 156, 230, .22); }
 @media (max-width: 600px) {
   main { padding: 1.6rem .6rem 3rem; }
   section, .lace { padding: 18px 16px; margin: 18px 0; }

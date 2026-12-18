@@ -97,16 +97,17 @@ const planCard = (r) => {
   const alts = alt ? `<p class="note">其他高票組合（同樣符合預算中位數）</p><ul>${alt}</ul>` : "";
   const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num" title="${m.votes} 票">♡ ${m.votes}</td><td class="num">${m.line}</td></tr>`).join("");
   const skip = r.skipped.length ? `<p class="note">超出預算、未列入：${r.skipped.map((m) => esc(m.name)).join("、")}</p>` : "";
-  const over = r.overBudget ? `<p class="warn">固定費用（包廂、人頭、公關）已超過人均中位數，請調高預算或換樓層。</p>` : "";
+  const over = r.overBudget ? `<p class="over">固定費用（包廂、人頭、公關）已超過人均中位數，請調高預算或換樓層。</p>` : "";
   const lateOnes = r.early && r.earlyCount < r.n ? `<p class="warn">有 ${r.n - r.earlyCount} 人未勾選接受 20:00 前入場，此方案需他們提早到。</p>` : "";
   const head = `人頭費 200×${r.n}`;
   const credit = r.credit ? `<tr><td>人頭費抵餐飲</td><td></td><td class="num">−${r.credit}</td></tr>` : "";
   const split = r.perPerson * r.n - r.total;
-  return `<div class="card"><b>${planName(r)}</b>・${r.n} 人・預算中位數 ${r.cap ?? "—"}/人・${r.earlyCount}／${r.n} 人接受 20:00 前入場
+  return `<div class="card"><div class="card-head"><b class="pill-title">${planName(r)}</b><span class="meta">${r.n} 人・預算中位數 ${r.cap ?? "—"}/人・${r.earlyCount}／${r.n} 人接受 20:00 前入場</span></div>
     <table><tr><td>${esc(r.roomName)}（${r.n} 人）${r.hours} 小時</td><td></td><td class="num">${r.room}</td></tr>
     <tr><td>${head}</td><td></td><td class="num">${r.head}</td></tr>
     ${r.hostess ? `<tr><td>公關</td><td></td><td class="num">${r.hostess}</td></tr>` : ""}${rows}${credit}</table>
-    <p><b>合計 ${r.total}・每人 ${r.perPerson}</b>（均攤：合計 ${r.total} ÷ ${r.n} 人，無條件進位${split ? `，多收 ${split} 元` : "，剛好整除"}；以上金額皆已含一成服務費）${r.creditable ? "。2F 人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。1F 人頭費不可抵餐飲"}</p>${over}${lateOnes}${skip}${alts}</div>`;
+    <div class="total"><span>合計 <b>${r.total}</b></span><span>每人 <b>${r.perPerson}</b></span></div>
+    <p class="note">均攤：合計 ${r.total} ÷ ${r.n} 人，無條件進位${split ? `，多收 ${split} 元` : "，剛好整除"}；以上金額皆已含一成服務費${r.creditable ? "。2F 人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。1F 人頭費不可抵餐飲"}</p>${over}${lateOnes}${skip}${alts}</div>`;
 };
 
 function renderResults() {
@@ -124,7 +125,7 @@ function renderResults() {
     : "尚無人填寫，你是第一位！";
 
   const top5 = named.length
-    ? topSlots(rows, named, 5).map((x, i) => `<li>${i + 1}. ${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${esc(slotLabel(x.slot))}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `不行：${x.blocked.map(esc).join("、")}` : "全員可"}</li>`).join("")
+    ? topSlots(rows, named, 5).map((x, i) => `<li>${i + 1}. ${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${esc(slotLabel(x.slot))}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `不行：${x.blocked.map(esc).join("、")}` : '<span class="tag ok">全員可</span>'}</li>`).join("")
     : "";
   const ranked = rankPlans(named, MENU, cfg);
   const earlyN = named.filter((p) => p.early).length;
@@ -151,14 +152,14 @@ function renderResults() {
 
   $("results").innerHTML = `
     <h3>參與者（${named.length}）</h3>
-    <p>${named.length ? named.map((p) => esc(p.nick)).join("、") : '<span class="empty">尚無資料</span>'}</p>
+    <div class="chips">${named.length ? named.map((p) => `<span class="tag who">${esc(p.nick)}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>
-    <p>1F 舞廳 ${votes[1]}・2F KTV ${votes[2]}・都可以 ${votes.any}・接受 20:00 前入場 ${earlyN}／${named.length}</p>
+    <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受 20:00 前入場 <b>${earlyN}／${named.length}</b></span></div>
     <h3>前五組日期與時段</h3>
     ${top5 ? `<ul>${top5}</ul>` : '<p class="empty">尚無資料</p>'}
     ${pref}
     <h3>最多人選的餐點／酒水</h3>
-    <p>${topDishes.length ? topDishes.map((m) => `${esc(m.name)} ♡ ${dishVotes[m.id]}`).join("・") : '<span class="empty">尚無資料</span>'}</p>
+    <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>方案（1F、2F 全列，依全體 ${named.length} 人計算）</h3>
     <div class="chips">
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
