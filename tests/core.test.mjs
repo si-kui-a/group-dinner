@@ -47,9 +47,11 @@ test("1F head fee is not creditable", () => {
   assert.equal(r.hostess, 286); // 1F always includes one mandatory hostess unit (260 + 10%)
 });
 
-test("floor 'any' counts for both floors; no voters -> null", () => {
+test("everyone counts on both floors regardless of floor choice; nobody -> null", () => {
   assert.equal(plan("1", [P("a", { floor: "any" })], menu, {}).n, 1);
-  assert.equal(plan("1", [P("b")], menu, {}), null);
+  assert.equal(plan("1", [P("b")], menu, {}).n, 1); // a 2F-only person still shapes the 1F plan
+  assert.equal(plan("1", [], menu, {}), null);
+  assert.equal(plan("2", [], menu, {}), null);
 });
 
 test("availability: weekday and date rules combine", () => {
