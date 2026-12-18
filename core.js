@@ -73,18 +73,21 @@ export function nearMisses(rows, limit = 5) {
 }
 
 // Top date+slot combos by one composite score: every person who can come = +1, every
-// "preferred date" heart = +1 (score = people - blocked + hearts). Ties: fewer blocked, then earliest.
+// "preferred date" heart = +1 (score = people - blocked + hearts). Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
 export function topSlots(rows, people, limit = 5) {
   const hearts = {};
   const weight = Object.fromEntries(people.map((p) => [p.nick, heads(p)]));
   people.forEach((p) => (p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + heads(p))));
   const total = headCount(people);
   const lost = (names) => names.reduce((s, nick) => s + (weight[nick] || 1), 0);
+  // Heads lost across the whole day: on equal scores a day with more open slots is the safer pick.
+  const dayLost = Object.fromEntries(rows.map((r) => [r.date, r.slots.reduce((s, x) => s + lost(x.blocked), 0)]));
+  const slotOrder = (id) => SLOTS.findIndex((s) => s.id === id);
   return rows
     .flatMap((r) =>
-      r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, hearts: hearts[r.date] || 0, score: total - lost(s.blocked) + (hearts[r.date] || 0) })),
+      r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), hearts: hearts[r.date] || 0, score: total - lost(s.blocked) + (hearts[r.date] || 0) })),
     )
-    .sort((a, b) => b.score - a.score || a.blocked.length - b.blocked.length || a.date.localeCompare(b.date) || a.slot.localeCompare(b.slot))
+    .sort((a, b) => b.score - a.score || lost(a.blocked) - lost(b.blocked) || dayLost[a.date] - dayLost[b.date] || a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot))
     .slice(0, limit);
 }
 

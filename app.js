@@ -163,7 +163,7 @@ function renderResults() {
   const slots5 = named.length ? topSlots(rows, named, 5) : [];
   const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）</p>` : "";
   const top5 = named.length
-    ? slots5.map((x, i) => `<li>${i + 1}. ${when(x)}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `不行：${x.blocked.map(esc).join("、")}` : '<span class="tag ok">全員可</span>'}</li>`).join("")
+    ? slots5.map((x, i) => `<li>${i + 1}. ${when(x)}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `<span class="tag">${x.lostHeads} 人不行</span>：${x.blocked.map(esc).join("、")}` : '<span class="tag ok">全員可</span>'}</li>`).join("")
     : "";
   const floorCards = ["2", "1"]
     .map((f) => ({ r: plan(f, named, MENU, { ...cfg, early: viewEarly }), l: plan(f, named, MENU, { ...cfg, early: false }) }))

@@ -371,13 +371,13 @@ test("openDates: a date anyone blocked (any slot or its weekday) disappears for 
 });
 
 // ---------- ranked slots and plans ----------
-test("topSlots: fewest blocked, then most hearts, then earliest date and slot id", () => {
+test("topSlots: fewest blocked, then most hearts, then earliest date and slot time", () => {
   const a = P("a", { offDates: { "2027-01-02": ["eve"] } });
   const b = P("b", { prefDates: ["2027-01-03"] });
   const rows = availability([a, b], ["2027-01-02", "2027-01-03"]);
   assert.deepEqual(
     topSlots(rows, [a, b], 5).map((x) => [x.date, x.slot, x.hearts]),
-    [["2027-01-03", "early", 1], ["2027-01-03", "eve", 1], ["2027-01-03", "noon", 1], ["2027-01-02", "early", 0], ["2027-01-02", "noon", 0]],
+    [["2027-01-03", "noon", 1], ["2027-01-03", "early", 1], ["2027-01-03", "eve", 1], ["2027-01-02", "noon", 0], ["2027-01-02", "early", 0]],
   );
   assert.deepEqual(topSlots(rows, [a, b], 6).at(-1).blocked, ["a"]); // the only blocked slot comes last
 });
