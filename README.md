@@ -22,8 +22,8 @@ python -m http.server 8731
 開 `http://localhost:8731/index.html#任意代碼`。`config.js` 未填時資料只存在該瀏覽器（本機模式）。
 
 ## 上線（Supabase）
-1. 建 Supabase 專案，在 SQL Editor 執行 `schema.sql`（執行前先給維護者確認）。
-2. 把 Project URL 與 anon key 填入 `config.js`（anon key 設計上可公開，**不可**放 service_role key）。
+1. 建 Supabase 專案，在 SQL Editor 執行 `schema.sql`（執行前先給維護者確認）。已完成。
+2. 把 Project URL 與 publishable key（anon 角色等同，設計上可公開）填入 `config.js`，**不可**放 service_role／secret key。已完成。
 3. GitHub Pages 發佈。
 
 ## 已知限制
