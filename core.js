@@ -76,35 +76,63 @@ export function topSlots(rows, people, limit = 5) {
     .slice(0, limit);
 }
 
-// Ranked plan cards: 1F, 2F entering after 20:00, 2F entering before 20:00 (early bird).
-// Most voters first, then the lower per-person share. Floors nobody chose are left out.
-export function rankPlans(people, menu, cfg, limit = 3) {
+// Plan cards for BOTH floors, always, computed from everyone who filled in (not only the
+// people who picked that floor): 2F after 20:00, 2F before 20:00 (early bird), 1F.
+// Cheapest per-person share first. No participants yet -> no plans.
+export function rankPlans(people, menu, cfg) {
   const cands = [
     plan("2", people, menu, { ...cfg, early: false }),
     plan("2", people, menu, { ...cfg, early: true }),
     plan("1", people, menu, { ...cfg, early: false }),
   ].filter(Boolean);
-  return cands.sort((a, b) => b.n - a.n || a.perPerson - b.perPerson).slice(0, limit);
+  return cands.sort((a, b) => a.perPerson - b.perPerson);
 }
 
+// Hourly room fee, picked automatically from the head count.
+// 2F: 金錢豹 official table (<=5 / <=10 / <=15 / VIP). 1F: small 600 / large 800; the source
+// text gives no capacity for 1F, so <=10 people = small is an ASSUMPTION.
 export function roomFee(floor, n) {
   if (floor === "2") return n <= 5 ? 1200 : n <= 10 ? 1700 : n <= 15 ? 2200 : 3500; // 3500 = VIP, 2020 official page
-  return 0; // 1F is a dance hall: no room fee
+  return n <= 10 ? 600 : 800;
+}
+
+export const roomName = (floor, n) =>
+  floor === "2" ? (n <= 5 ? "小包" : n <= 10 ? "中包" : n <= 15 ? "大包" : "VIP") : n <= 10 ? "大舞廳 小座位區" : "大舞廳 大座位區"; // 1F is an open ballroom, not private rooms
+
+export const HOSTESS_UNIT = { 1: 260, 2: 1800 }; // 1F per 10 minutes, 2F per 鐘
+const BEAM = 300;
+
+// Best dish combinations that fit the budget: most votes first, then cheaper, then by id.
+// Beam search keeps this fast however many dishes were voted for.
+export function topCombos(items, fits, limit = 3) {
+  let states = [{ ids: [], votes: 0, sum: 0 }];
+  const order = [...items].sort((a, b) => b.votes - a.votes || a.line - b.line || a.id.localeCompare(b.id));
+  const rank = (a, b) => b.votes - a.votes || a.sum - b.sum || a.ids.join().localeCompare(b.ids.join());
+  for (const m of order) {
+    const next = states.filter((s) => fits(s.sum + m.line)).map((s) => ({ ids: [...s.ids, m.id], votes: s.votes + m.votes, sum: s.sum + m.line }));
+    states = [...states, ...next].sort(rank).slice(0, BEAM);
+  }
+  const byId = Object.fromEntries(items.map((m) => [m.id, m]));
+  return states
+    .filter((s) => s.ids.length)
+    .slice(0, limit)
+    .map((s) => ({ items: s.ids.map((id) => byId[id]), votes: s.votes, sum: s.sum }));
 }
 
 // cfg: { hours, early, hostess } — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
 export function plan(floor, people, menu, cfg) {
-  const voters = people.filter((p) => p.floor === floor || p.floor === "any");
+  const voters = people; // everyone counts on both floors
   const n = voters.length;
   if (!n) return null;
   const cap = median(voters.map((p) => p.budget).filter((b) => b > 0));
   const early = floor === "2" && !!cfg.early;
-  const hours = floor === "1" ? 0 : early ? 1 : Math.min(Math.max(cfg.hours || 3, 1), CAP_HOURS);
+  const earlyCount = voters.filter((p) => p.early).length;
+  const hours = early ? 1 : Math.min(Math.max(cfg.hours || 3, 1), CAP_HOURS);
   const room = withFee(roomFee(floor, n) * hours);
   const head = withFee(200 * n);
   // 1F requires ordering one hostess (site note, index.html), so at least 1 unit is always counted there.
   const units = floor === "1" ? Math.max(1, cfg.hostess || 0) : cfg.hostess || 0;
-  const hostess = withFee((floor === "2" ? 1800 : 260) * units);
+  const hostess = withFee(HOSTESS_UNIT[floor] * units);
   const creditable = floor === "2"; // 2F head fee offsets food and drink; 1F does not
 
   const votes = {};
@@ -115,25 +143,22 @@ export function plan(floor, people, menu, cfg) {
   const spend = (sum) => (creditable ? Math.max(head, sum) : head + sum);
   const total = (sum) => room + hostess + spend(sum);
 
-  const picked = [];
-  let sum = 0;
   const budget = cap == null ? null : cap * n;
-  priced
-    .filter((m) => m.votes > 0)
-    .sort((a, b) => b.votes - a.votes || a.line - b.line || a.id.localeCompare(b.id))
-    .forEach((m) => {
-      if (budget != null && total(sum + m.line) <= budget) {
-        picked.push(m);
-        sum += m.line;
-      }
-    });
-  const skipped = priced.filter((m) => m.votes > 0 && !picked.includes(m));
+  const voted = priced.filter((m) => m.votes > 0);
+  const fits = (sum) => budget != null && total(sum) <= budget; // no budget entered -> nothing is picked
+  const combos = topCombos(voted, fits, 3).map((c) => {
+    const t = total(c.sum);
+    return { ...c, total: t, perPerson: Math.ceil(t / n) };
+  });
+  const picked = combos[0]?.items || [];
+  const sum = combos[0]?.sum || 0;
+  const skipped = voted.filter((m) => !picked.includes(m));
   const grand = total(sum);
   // Shown as a minus line so room + head + hostess + items - credit == total on screen.
   const credit = creditable ? Math.min(head, sum) : 0;
   return {
-    floor, n, cap, hours, early, room, head, hostess, creditable, credit,
-    picked, skipped, itemsSum: sum, total: grand,
+    floor, n, cap, hours, early, earlyCount, room, roomName: roomName(floor, n), head, hostess, creditable, credit,
+    picked, skipped, combos, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
     fixedOnly: total(0), // cost with no food at all
     overBudget: budget != null && total(0) > budget,

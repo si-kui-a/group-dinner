@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  median, withFee, plan, roomFee, dateRange, weekdayOf, availability, nearMisses, openDates, topSlots, rankPlans,
+  median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, nearMisses, openDates, topSlots, rankPlans,
   FIRST_DATE, LAST_DATE, SLOTS,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
@@ -47,8 +47,11 @@ test("median: unsorted, single, even floor, input untouched", () => {
 test("roomFee tiers at every boundary", () => {
   const f2 = [[1, 1200], [5, 1200], [6, 1700], [10, 1700], [11, 2200], [15, 2200], [16, 3500], [40, 3500]];
   for (const [n, fee] of f2) assert.equal(roomFee("2", n), fee, `2F n=${n}`);
-  // 1F is a dance hall: no room fee at any headcount
-  for (const n of [1, 6, 7, 30]) assert.equal(roomFee("1", n), 0, `1F n=${n}`);
+  // 1F: small 600 up to 10 people (assumption: source gives no capacity), large 800 beyond
+  const f1 = [[1, 600], [10, 600], [11, 800], [30, 800]];
+  for (const [n, fee] of f1) assert.equal(roomFee("1", n), fee, `1F n=${n}`);
+  const names = [["2", 5, "小包"], ["2", 6, "中包"], ["2", 15, "大包"], ["2", 16, "VIP"], ["1", 10, "大舞廳 小座位區"], ["1", 11, "大舞廳 大座位區"]];
+  for (const [f, n, name] of names) assert.equal(roomName(f, n), name, `${f}F n=${n}`);
 });
 
 // ---------- hand-computed scenarios ----------
@@ -74,19 +77,19 @@ test("2F: food below the head fee is free (head fee is the floor)", () => {
   assert.equal(r.credit, 72); // table: 3960 + 660 + 72 - 72 = 4620
 });
 
-test("1F, 2 people: head fee is added on top, budget uses the median", () => {
+test("1F, 2 people: small room + head fee on top, budget uses the median", () => {
   // budgets 1000 & 3000 -> median 2000 -> cap total 4000
-  // no room fee; head 400 -> 440; D 600 -> 660
-  // mandatory 1F hostess 286; total = 440 + 286 + 660 = 1386 <= 4000 -> picked; per person 693
+  // room 600*3=1800 -> 1980; head 400 -> 440; D 600 -> 660
+  // mandatory 1F hostess 286; total = 1980 + 440 + 286 + 660 = 3366 <= 4000 -> picked; per person 1683
   const ppl = [P("a", { floor: "1", budget: 1000, dishes: ["1-d"] }), P("b", { floor: "1", budget: 3000 })];
   const r = plan("1", ppl, menu, {});
   assert.equal(r.cap, 2000);
-  assert.deepEqual([r.room, r.head, r.itemsSum, r.total, r.perPerson], [0, 440, 660, 1386, 693]);
+  assert.deepEqual([r.room, r.head, r.itemsSum, r.total, r.perPerson], [1980, 440, 660, 3366, 1683]);
   assert.equal(r.creditable, false);
   assert.equal(r.credit, 0);
 });
 
-test("hours: default 3, clamped to 1..3 (2F); 1F never has a room fee", () => {
+test("hours: default 3, clamped to 1..3 on both floors", () => {
   const one = [P("a")];
   assert.equal(plan("2", one, menu, {}).room, 3960); // 1200*3*1.1
   assert.equal(plan("2", one, menu, { hours: 0 }).room, 3960); // 0 -> default 3
@@ -94,9 +97,10 @@ test("hours: default 3, clamped to 1..3 (2F); 1F never has a room fee", () => {
   assert.equal(plan("2", one, menu, { hours: 9 }).room, 3960); // capped at 3
   assert.equal(plan("2", one, menu, { hours: 1 }).room, 1320);
   const f1 = [P("a", { floor: "1" })];
-  for (const hours of [undefined, 1, 3, 9]) {
+  // 1F small room 600/h: 1h -> 660, 3h (default / capped) -> 1980
+  for (const [hours, room, h] of [[undefined, 1980, 3], [1, 660, 1], [3, 1980, 3], [9, 1980, 3]]) {
     const r = plan("1", f1, menu, { hours });
-    assert.deepEqual([r.room, r.hours], [0, 0]);
+    assert.deepEqual([r.room, r.hours], [room, h], `hours=${hours}`);
   }
 });
 
@@ -105,10 +109,18 @@ test("early bird (2F): 1h room, food half price, drinks full price", () => {
   // items 265 >= 220 -> spend 265; total 1320 + 265 = 1585
   const r = plan("2", [P("a", { dishes: ["F-a", "2-c"] })], menu, { early: true, hours: 3 });
   assert.deepEqual([r.hours, r.room, r.itemsSum, r.total, r.perPerson], [1, 1320, 265, 1585, 1585]);
-  // early bird is ignored on 1F
-  const f1 = plan("1", [P("a", { floor: "1" })], menu, { early: true });
+  // early bird is a 2F-only rule: on 1F it is ignored (3 room hours, food full price)
+  const f1 = plan("1", [P("a", { floor: "1", dishes: ["F-a"] })], menu, { early: true });
   assert.equal(f1.early, false);
-  assert.equal(f1.hours, 0);
+  assert.equal(f1.hours, 3);
+  assert.equal(f1.picked[0].line, withFee(350));
+});
+
+test("earlyCount counts everyone who accepted the pre-20:00 entry, on both floors", () => {
+  const ppl = [P("a", { early: true }), P("b"), P("c", { early: true, floor: "1" })];
+  assert.equal(plan("2", ppl, menu, {}).earlyCount, 2);
+  assert.equal(plan("1", ppl, menu, {}).earlyCount, 2);
+  assert.equal(plan("2", [P("a")], menu, {}).earlyCount, 0);
 });
 
 test("hostess: 2F 1800 per unit, 1F 260 per unit, both with fee", () => {
@@ -128,11 +140,11 @@ test("over budget: nothing picked, flagged", () => {
 });
 
 test("exactly at budget is allowed; one dollar less is not", () => {
-  // 1 person on 1F: head 220 + mandatory hostess 286 + D 660 -> 1166
-  const at = plan("1", [P("a", { floor: "1", budget: 1166, dishes: ["1-d"] })], menu, {});
-  assert.equal(at.total, 1166);
+  // 1 person on 1F: room 1980 + head 220 + mandatory hostess 286 + D 660 -> 3146
+  const at = plan("1", [P("a", { floor: "1", budget: 3146, dishes: ["1-d"] })], menu, {});
+  assert.equal(at.total, 3146);
   assert.equal(at.picked.length, 1);
-  const under = plan("1", [P("a", { floor: "1", budget: 1165, dishes: ["1-d"] })], menu, {});
+  const under = plan("1", [P("a", { floor: "1", budget: 3145, dishes: ["1-d"] })], menu, {});
   assert.equal(under.picked.length, 0);
 });
 
@@ -151,10 +163,62 @@ test("a voter with no budget is left out of the median but still counts in headc
   assert.equal(r.cap, 5000); // median of 4000 & 6000
 });
 
-test("only voters of the chosen floor are counted; 'any' counts on both", () => {
+test("every participant counts on both floors, whatever floor they chose", () => {
   const ppl = [P("a", { floor: "2" }), P("b", { floor: "1" }), P("c", { floor: "any" }), P("d", { floor: null })];
-  assert.equal(plan("2", ppl, menu, {}).n, 2);
-  assert.equal(plan("1", ppl, menu, {}).n, 2);
+  assert.equal(plan("2", ppl, menu, {}).n, 4);
+  assert.equal(plan("1", ppl, menu, {}).n, 4);
+});
+
+test("room size follows the head count on both floors", () => {
+  const group = (n) => Array.from({ length: n }, (_, k) => P("p" + k));
+  for (const [n, f2, f1] of [[5, 1200, 600], [6, 1700, 600], [11, 2200, 800], [16, 3500, 800]]) {
+    assert.equal(plan("2", group(n), menu, { hours: 1 }).room, withFee(f2), `2F n=${n}`);
+    assert.equal(plan("1", group(n), menu, { hours: 1 }).room, withFee(f1), `1F n=${n}`);
+  }
+});
+
+test("top 3 dish combos fit the budget median, ranked by votes then price", () => {
+  // budgets 1000/2000/3000 -> median 2000 -> group budget 6000. 2F, 3h: room 3960, head 660 (food offsets it).
+  // total = 3960 + max(660, sum) <= 6000 -> sum <= 2040. X = 1320, A = 385, B = 220: every subset fits.
+  const m = [...menu, { id: "F-x", floor: "all", kind: "food", name: "X", price: 1200 }];
+  const ppl = [
+    P("a", { budget: 1000, dishes: ["F-x", "F-a"] }),
+    P("b", { budget: 2000, dishes: ["F-x", "F-a", "F-b"] }),
+    P("c", { budget: 3000, dishes: ["F-x"] }),
+  ];
+  const r = plan("2", ppl, m, { hours: 3 });
+  assert.equal(r.cap, 2000);
+  // votes X=3, A=2, B=1; X+A+B=6 votes (sum 1925) is best; then X+A (5, 1705); then X+B (4, 1540)
+  assert.deepEqual(r.combos.map((c) => c.items.map((i) => i.id)), [["F-x", "F-a", "F-b"], ["F-x", "F-a"], ["F-x", "F-b"]]);
+  assert.deepEqual(r.combos.map((c) => [c.votes, c.sum]), [[6, 1925], [5, 1705], [4, 1540]]);
+  assert.deepEqual(r.combos.map((c) => c.total), [3960 + 1925, 3960 + 1705, 3960 + 1540]);
+  assert.deepEqual(r.picked.map((i) => i.id), ["F-x", "F-a", "F-b"]);
+  // tighten the budget: median 1000 -> 3000 total -> nothing fits above the fixed cost
+  const tight = plan("2", ppl.map((p) => ({ ...p, budget: 1000 })), m, { hours: 3 });
+  assert.equal(tight.overBudget, true);
+  assert.deepEqual(tight.combos, []);
+});
+
+test("topCombos equals a brute-force search on small random sets and is order-independent", () => {
+  const rand = rng(77);
+  for (let t = 0; t < 200; t++) {
+    const k = 1 + Math.floor(rand() * 8);
+    const items = Array.from({ length: k }, (_, i) => ({ id: "i" + i, votes: 1 + Math.floor(rand() * 4), line: 50 + Math.floor(rand() * 40) * 10 }));
+    const limit = 100 + Math.floor(rand() * 600);
+    const fits = (s) => s <= limit;
+    const got = topCombos(items, fits, 3).map((c) => [c.items.map((i) => i.id).join(), c.votes, c.sum]);
+    const again = topCombos([...items].reverse(), fits, 3).map((c) => [c.items.map((i) => i.id).join(), c.votes, c.sum]);
+    assert.deepEqual(got, again, `order ${t}`);
+    const order = [...items].sort((a, b) => b.votes - a.votes || a.line - b.line || a.id.localeCompare(b.id));
+    const all = [];
+    for (let mask = 1; mask < 1 << k; mask++) {
+      const sel = order.filter((_, i) => mask & (1 << i));
+      const sum = sel.reduce((s, i) => s + i.line, 0);
+      if (fits(sum)) all.push([sel.map((i) => i.id).join(), sel.reduce((s, i) => s + i.votes, 0), sum]);
+    }
+    all.sort((a, b) => b[1] - a[1] || a[2] - b[2] || a[0].localeCompare(b[0]));
+    assert.deepEqual(got, all.slice(0, 3), `brute ${t}`);
+  }
 });
 
 test("votes for a drink on the other floor are ignored", () => {
@@ -180,10 +244,10 @@ function rng(seed) {
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 }
 
-test("invariants hold for 3000 random groups on the real menu", () => {
+test("invariants hold for 600 random groups on the real menu", () => {
   const rand = rng(20261218);
-  const int = (a, b) => a + Math.floor(rand() * (b - a + 1));
-  for (let i = 0; i < 3000; i++) {
+  const int = (a, b) => a + Math.floor(rand() * (b - a + 1)); // 600 (not 3000): the combo search made each case ~5x slower
+  for (let i = 0; i < 600; i++) {
     const floor = rand() < 0.5 ? "1" : "2";
     const n = int(1, 20);
     const ids = MENU.filter((m) => m.floor === floor || m.floor === "all").map((m) => m.id);
@@ -209,13 +273,16 @@ test("invariants hold for 3000 random groups on the real menu", () => {
     assert.ok(r.credit >= 0 && r.credit <= r.head, tag);
     // 3. never exceeds the group budget once anything is picked
     if (r.picked.length) assert.ok(r.total <= r.cap * r.n, tag);
-    // 4. every skipped dish really would not fit (greedy leaves nothing that still fits)
-    for (const m of r.skipped) {
-      const t = r.room + r.hostess + (r.creditable ? Math.max(r.head, r.itemsSum + m.line) : r.head + r.itemsSum + m.line);
-      assert.ok(r.cap == null || t > r.cap * r.n, `${tag} skipped ${m.id} would fit`);
+    // 4. up to 3 combos, each within budget, best (votes, then cheaper) first; picked is the first
+    assert.ok(r.combos.length <= 3, tag);
+    r.combos.forEach((c) => assert.ok(c.total <= r.cap * r.n, `${tag} combo over budget`));
+    for (let k = 1; k < r.combos.length; k++) {
+      const [x, y] = [r.combos[k - 1], r.combos[k]];
+      assert.ok(x.votes > y.votes || (x.votes === y.votes && x.sum <= y.sum), `${tag} combo order`);
     }
+    assert.deepEqual(r.picked, r.combos[0]?.items || [], tag);
     // 5. picked + skipped = exactly the dishes somebody voted for, no duplicates, votes > 0
-    const voted = new Set(ppl.filter((p) => p.floor === floor || p.floor === "any").flatMap((p) => p.dishes));
+    const voted = new Set(ppl.flatMap((p) => p.dishes));
     const all = [...r.picked, ...r.skipped].map((m) => m.id);
     assert.equal(new Set(all).size, all.length, tag);
     assert.deepEqual([...all].sort(), [...voted].sort(), tag);
@@ -295,12 +362,31 @@ test("topSlots: fewest blocked, then most hearts, then earliest date and slot id
   assert.deepEqual(topSlots(rows, [a, b], 6).at(-1).blocked, ["a"]); // the only blocked slot comes last
 });
 
-test("rankPlans: more voters first, then cheaper share; early bird 2F = 1 room hour", () => {
-  // 2F x2: late 1200*3*1.1=3960 + head 440 = 4400 -> 2200 each; early 1200*1*1.1=1320 + 440 = 1760 -> 880 each.
-  // 1F x1: head 220 + mandatory hostess 260*1.1=286 = 506.
+test("rankPlans: both floors always listed from all 3 people, cheapest share first", () => {
+  // n=3 everywhere (floor choice is irrelevant); head 600 -> 660.
+  // 2F early: room 1200*1*1.1=1320 + 660 = 1980 -> 660 each.
+  // 1F: room 600*3*1.1=1980 + head 660 + mandatory hostess 286 = 2926 -> ceil(975.33) = 976 each.
+  // 2F late: 3960 + 660 = 4620 -> 1540 each.
   const people = [P("a", { budget: 99999 }), P("b", { budget: 99999 }), P("c", { floor: "1", budget: 99999 })];
   const r = rankPlans(people, menu, { hours: 3, early: false, hostess: 0 });
-  assert.deepEqual(r.map((x) => [x.floor, x.early, x.total]), [["2", true, 1760], ["2", false, 4400], ["1", false, 506]]);
-  assert.equal(rankPlans([P("a")], menu, { hours: 3, hostess: 0 }, 1).length, 1);
+  assert.deepEqual(r.map((x) => [x.floor, x.early, x.total, x.perPerson]), [["2", true, 1980, 660], ["1", false, 2926, 976], ["2", false, 4620, 1540]]);
+  assert.ok(r.every((x) => x.n === 3));
+  // even when everybody chose 1F, the 2F plans are still listed (and vice versa)
+  const all1 = rankPlans([P("a", { floor: "1" }), P("b", { floor: "1" })], menu, { hours: 3, hostess: 0 });
+  assert.deepEqual(all1.map((x) => x.floor).sort(), ["1", "2", "2"]);
   assert.deepEqual(rankPlans([], menu, { hours: 3, hostess: 0 }), []);
+});
+
+test("multi-user: results do not depend on the order people submitted, and a changed answer replaces the old one", () => {
+  const base = Array.from({ length: 8 }, (_, k) =>
+    P("u" + k, { floor: k % 2 ? "1" : "2", budget: 1500 + k * 500, early: k % 3 === 0, dishes: k % 2 ? ["F-a", "1-d"] : ["F-b", "2-c", "F-a"] }),
+  );
+  const run = (ppl) => JSON.stringify(rankPlans(ppl, menu, { hours: 3, hostess: 1 }));
+  assert.equal(run(base), run([...base].reverse()));
+  // user u3 re-submits with a new budget: only that person's data changes, the head count stays 8
+  const byNick = new Map(base.map((p) => [p.nick, p]));
+  byNick.set("u3", { ...byNick.get("u3"), budget: 9000 });
+  const after = rankPlans([...byNick.values()], menu, { hours: 3, hostess: 1 });
+  assert.ok(after.every((x) => x.n === 8));
+  assert.notEqual(run(base), JSON.stringify(after));
 });
