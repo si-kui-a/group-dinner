@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>聚餐統計小站</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>聚餐統計小站</h1>
+  <p id="summary" class="summary" aria-live="polite">載入中…</p>
+  <p id="mode" class="note"></p>
+
+  <section>
+    <h2>1. 你的暱稱</h2>
+    <input id="nick" maxlength="20" placeholder="自己取一個，例如：小圓" autocomplete="off">
+    <p class="note">同暱稱會覆蓋同名的人，請避免重複。</p>
+  </section>
+
+  <section id="when">
+    <h2>2. 哪些時間「不行」？</h2>
+    <p class="note">只勾不行的，沒勾就是可以。</p>
+    <h3>固定每週</h3>
+    <div id="weekGrid" class="grid"></div>
+    <h3>指定日期</h3>
+    <input id="offDate" type="date">
+    <div id="offSlots" class="chips"></div>
+    <div id="offList" class="chips"></div>
+  </section>
+
+  <section>
+    <h2>3. 樓層與預算</h2>
+    <div id="floorPick" class="chips"></div>
+    <label>可接受的人均上限（元，含一成服務費）
+      <input id="budget" type="number" min="0" step="50" inputmode="numeric" placeholder="例如 1500">
+    </label>
+  </section>
+
+  <section>
+    <h2>4. 想吃／想喝</h2>
+    <p class="note">價格已含一成服務費；括號內是目前票數。</p>
+    <div id="menu"></div>
+  </section>
+
+  <section>
+    <h2>結果</h2>
+    <div id="results"></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

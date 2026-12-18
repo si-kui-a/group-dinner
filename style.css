@@ -1,0 +1,34 @@
+:root {
+  --cream: #fff6e5; --pink: #f4a7b9; --mint: #bfe3d0; --butter: #ffe29a;
+  --ink: #3b4a54; --accent: #e8776f; --measure: 40rem;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 16px/1.7 "Noto Serif TC", "PMingLiU", serif; }
+main { max-width: var(--measure); margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+h1 { color: var(--accent); margin: 0 0 .5rem; }
+h2 { margin: 0 0 .5rem; border-bottom: 3px solid var(--pink); display: inline-block; }
+h3 { margin: 1rem 0 .3rem; font-size: 1rem; }
+section { background: #fff; border: 2px solid var(--butter); border-radius: 14px; padding: 1rem; margin: 1rem 0; }
+.summary { background: var(--butter); border-radius: 12px; padding: .7rem 1rem; font-weight: 700; }
+.note { font-size: .85rem; opacity: .75; margin: .2rem 0 .6rem; }
+input[type=text], input:not([type]), input[type=number], input[type=date] {
+  font: inherit; padding: .4rem .6rem; border: 2px solid var(--mint); border-radius: 8px; background: var(--cream); color: var(--ink); max-width: 100%;
+}
+label { display: block; margin-top: .8rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
+.chip { font: inherit; border: 2px solid var(--mint); background: #fff; color: var(--ink); border-radius: 999px; padding: .15rem .8rem; cursor: pointer; }
+.chip[aria-pressed=true] { background: var(--pink); border-color: var(--pink); }
+.chip.on-off[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.grid { display: grid; grid-template-columns: 2.5rem repeat(4, 1fr); gap: .3rem; align-items: center; }
+.grid .chip { border-radius: 8px; padding: .1rem .2rem; font-size: .8rem; }
+.cat { margin: .8rem 0 .2rem; font-weight: 700; color: var(--accent); }
+.dish { display: flex; justify-content: space-between; gap: .5rem; padding: .15rem 0; border-bottom: 1px dotted var(--mint); }
+.dish label { margin: 0; flex: 1; }
+.dish .price { white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+td, th { padding: .2rem .3rem; text-align: left; border-bottom: 1px dotted var(--mint); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.card { border: 2px solid var(--mint); border-radius: 12px; padding: .7rem .9rem; margin: .8rem 0; }
+.warn { color: var(--accent); }
+.empty { opacity: .6; }
+details { margin: .4rem 0; }
