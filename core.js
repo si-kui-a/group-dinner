@@ -99,8 +99,10 @@ export function plan(floor, people, menu, cfg) {
     });
   const skipped = priced.filter((m) => m.votes > 0 && !picked.includes(m));
   const grand = total(sum);
+  // Shown as a minus line so room + head + hostess + items - credit == total on screen.
+  const credit = creditable ? Math.min(head, sum) : 0;
   return {
-    floor, n, cap, hours, early, room, head, hostess, creditable,
+    floor, n, cap, hours, early, room, head, hostess, creditable, credit,
     picked, skipped, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
     fixedOnly: total(0), // cost with no food at all

@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, median, dateRange, availability, commonDays, nearMisses, plan } from "./core.js";
+import { SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, nearMisses, plan } from "./core.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +50,7 @@ function renderMenu() {
     for (const m of MENU.filter((x) => x.floor === floor)) {
       const c = `${m.kind === "food" ? "餐點" : "酒水"}・${m.cat}`;
       if (c !== cat) html += `<div class="cat">${esc((cat = c))}</div>`;
-      html += `<div class="dish"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)} <span class="note" data-votes="${m.id}"></span></label><span class="price">${Math.round(m.price * 1.1)}</span></div>`;
+      html += `<div class="dish"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)} <span class="note" data-votes="${m.id}"></span></label><span class="price">${withFee(m.price)}</span></div>`;
     }
     html += "</details>";
   }
@@ -64,12 +64,13 @@ const planCard = (floor, shared) => {
   const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num">${m.votes} 票</td><td class="num">${m.line}</td></tr>`).join("");
   const skip = r.skipped.length ? `<p class="note">超出預算、未列入：${r.skipped.map((m) => esc(m.name)).join("、")}</p>` : "";
   const over = r.overBudget ? `<p class="warn">光是包廂與人頭費就超過人均中位數，請調高預算或換樓層。</p>` : "";
-  const head = r.creditable ? `人頭費 200×${r.n}（可抵餐飲）` : `人頭費 200×${r.n}（不可抵）`;
+  const head = `人頭費 200×${r.n}`;
+  const credit = r.credit ? `<tr><td>人頭費抵餐飲</td><td></td><td class="num">−${r.credit}</td></tr>` : "";
   return `<div class="card"><b>${FLOOR_NAME[floor]}</b>・${r.n} 人・預算中位數 ${r.cap ?? "—"}/人
     <table><tr><td>包廂 ${r.hours} 小時</td><td></td><td class="num">${r.room}</td></tr>
     <tr><td>${head}</td><td></td><td class="num">${r.head}</td></tr>
-    ${r.hostess ? `<tr><td>公關</td><td></td><td class="num">${r.hostess}</td></tr>` : ""}${rows}</table>
-    <p><b>合計 ${r.total}・每人 ${r.perPerson}</b>（含一成服務費）${r.creditable ? `，餐飲 ${r.itemsSum} 低於人頭費時以人頭費計` : ""}</p>${over}${skip}</div>`;
+    ${r.hostess ? `<tr><td>公關</td><td></td><td class="num">${r.hostess}</td></tr>` : ""}${rows}${credit}</table>
+    <p><b>合計 ${r.total}・每人 ${r.perPerson}</b>（以上金額皆已含一成服務費；每人無條件進位）${r.creditable ? "。2F 人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。1F 人頭費不可抵餐飲"}</p>${over}${skip}</div>`;
 };
 
 function renderResults() {
