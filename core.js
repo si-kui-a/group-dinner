@@ -66,13 +66,16 @@ export function nearMisses(rows, limit = 5) {
     .slice(0, limit);
 }
 
-// Top date+slot combos: fewest people blocked first, then most "preferred date" hearts, then earliest.
+// Top date+slot combos by one composite score: every person who can come = +1, every
+// "preferred date" heart = +1 (score = people - blocked + hearts). Ties: fewer blocked, then earliest.
 export function topSlots(rows, people, limit = 5) {
   const hearts = {};
   people.forEach((p) => (p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + 1)));
   return rows
-    .flatMap((r) => r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, hearts: hearts[r.date] || 0 })))
-    .sort((a, b) => a.blocked.length - b.blocked.length || b.hearts - a.hearts || a.date.localeCompare(b.date) || a.slot.localeCompare(b.slot))
+    .flatMap((r) =>
+      r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, hearts: hearts[r.date] || 0, score: people.length - s.blocked.length + (hearts[r.date] || 0) })),
+    )
+    .sort((a, b) => b.score - a.score || a.blocked.length - b.blocked.length || a.date.localeCompare(b.date) || a.slot.localeCompare(b.slot))
     .slice(0, limit);
 }
 
@@ -84,7 +87,8 @@ export function rankPlans(people, menu, cfg) {
     plan("2", people, menu, { ...cfg, early: false }),
     plan("2", people, menu, { ...cfg, early: true }),
     plan("1", people, menu, { ...cfg, early: false }),
-  ].filter(Boolean);
+    plan("1", people, menu, { ...cfg, early: true }),
+  ].filter((r) => r && (!r.early || r.earlyCount > 0)); // an early plan exists only if someone accepts it
   return cands.sort((a, b) => a.perPerson - b.perPerson);
 }
 
@@ -125,9 +129,12 @@ export function plan(floor, people, menu, cfg) {
   const n = voters.length;
   if (!n) return null;
   const cap = median(voters.map((p) => p.budget).filter((b) => b > 0));
-  const early = floor === "2" && !!cfg.early;
+  const early = !!cfg.early; // food half price before 20:00 on both floors (社群.txt)
   const earlyCount = voters.filter((p) => p.early).length;
-  const hours = early ? 1 : Math.min(Math.max(cfg.hours || 3, 1), CAP_HOURS);
+  // Only 2F's official text limits the room fee to 1 hour before 20:00; 1F keeps its hours (ASSUMPTION).
+  // Billed hours = the shortest "longest I can stay" anyone entered (default 3 = the cap).
+  const stay = Math.min(CAP_HOURS, ...voters.map((p) => Math.min(Math.max(+p.hours || CAP_HOURS, 1), CAP_HOURS)));
+  const hours = early && floor === "2" ? 1 : stay;
   const room = withFee(roomFee(floor, n) * hours);
   const head = withFee(200 * n);
   // 1F requires ordering one hostess (site note, index.html), so at least 1 unit is always counted there.
