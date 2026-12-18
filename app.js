@@ -1,10 +1,9 @@
 import { MENU } from "./menu-data.js";
-import { heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans } from "./core.js";
+import { stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans } from "./core.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const slotLabel = (id) => SLOTS.find((s) => s.id === id).label;
 const FLOORS = [["1", "1F 舞廳"], ["2", "2F KTV"], ["any", "都可以"]];
 
 // No hash = the shared default room, so reopening the bare URL shows everyone's results; a hash opens a separate room.
@@ -36,18 +35,17 @@ function renderWeek() {
   $("weekGrid").innerHTML = head + rows;
 }
 
-// A date anyone else has blocked is hidden; my own blocks stay visible so I can undo them.
+// Every date stays selectable; dates someone else has blocked are only dimmed.
 function renderOffDate() {
   const others = people.filter((p) => p.nick && p.nick !== me.nick.trim());
   const open = new Set(openDates(others, dates));
   const mine = (d) => (me.offDates[d]?.length || 0) > 0;
-  const shown = dates.filter((d) => open.has(d) || mine(d));
-  if (selDate && !shown.includes(selDate)) selDate = "";
-  $("dateGrid").innerHTML = shown.map((d) => {
+  $("dateGrid").innerHTML = dates.map((d) => {
     const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
-    return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
+    const blocked = !open.has(d);
+    return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}"${blocked ? ' style="opacity:.55" title="已有人不行"' : ""}>${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
   }).join("");
-  $("hiddenNote").textContent = shown.length < dates.length ? `已有人不行的 ${dates.length - shown.length} 天已自動隱藏，不必再填。` : "";
+  $("hiddenNote").textContent = "";
   $("prefGrid").innerHTML = dates.filter((d) => open.has(d)).map((d) => {
     const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
     return `<button type="button" class="chip day" data-pref="${d}" aria-pressed="${!!me.prefDates?.includes(d)}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
@@ -72,7 +70,7 @@ const shownPrice = (m) => withFee(m.price * (me.early && m.kind === "food" ? 0.5
 function renderEarly() {
   $("earlyPick").innerHTML = chip("接受 20:00 前入場（餐點半價）", !!me.early).replace("<button", '<button data-early="1"');
 }
-// Longest stay I can do; the plans bill the shortest of everyone's answers.
+// Longest stay I can do; the plans bill and recommend the median of everyone's answers.
 function renderStay() {
   $("stayPick").innerHTML = [1, 2, 3].map((h) => chip(`${h} 小時${h === CAP_HOURS ? "以上" : ""}`, me.hours === h).replace("<button", `<button data-stay="${h}"`)).join("");
 }
@@ -157,8 +155,15 @@ function renderResults() {
     ? `${total} 人填寫・共同可行 ${days.length} 天・人均中位數 ${med ?? "—"}・樓層領先：${named.some((p) => p.floor) ? lead : "—"}`
     : "尚無人填寫，你是第一位！";
 
+  const stay = stayHours(named);
+  const when = (x) => {
+    const w = slotWindow(x.slot, stay);
+    return `${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${clock(w.start)}–${clock(w.end)}`;
+  };
+  const slots5 = named.length ? topSlots(rows, named, 5) : [];
+  const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）</p>` : "";
   const top5 = named.length
-    ? topSlots(rows, named, 5).map((x, i) => `<li>${i + 1}. ${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${esc(slotLabel(x.slot))}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `不行：${x.blocked.map(esc).join("、")}` : '<span class="tag ok">全員可</span>'}</li>`).join("")
+    ? slots5.map((x, i) => `<li>${i + 1}. ${when(x)}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `不行：${x.blocked.map(esc).join("、")}` : '<span class="tag ok">全員可</span>'}</li>`).join("")
     : "";
   const floorCards = ["2", "1"]
     .map((f) => ({ r: plan(f, named, MENU, { ...cfg, early: viewEarly }), l: plan(f, named, MENU, { ...cfg, early: false }) }))
@@ -193,6 +198,7 @@ function renderResults() {
     <h3>最多人選的餐點／酒水</h3>
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
+    ${recommend}
     <div class="chips">
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
       <span class="seg">${chip("20:00 後入場", !viewEarly).replace("<button", '<button data-view="late"')}${chip("20:00 前入場（早鳥半價）", viewEarly).replace("<button", '<button data-view="early"')}</span>

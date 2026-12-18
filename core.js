@@ -5,9 +5,9 @@ export const CAP_HOURS = 3; // room fee is charged for at most 3 hours
 export const FIRST_DATE = "2027-01-02";
 export const LAST_DATE = "2027-01-22";
 export const SLOTS = [
-  { id: "noon", label: "13–18" },
-  { id: "early", label: "18–20" },
-  { id: "eve", label: "20–23" },
+  { id: "noon", label: "13–18", start: 13, end: 18 },
+  { id: "early", label: "18–20", start: 18, end: 20 },
+  { id: "eve", label: "20–23", start: 20, end: 23 },
 ];
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
@@ -100,6 +100,19 @@ export function rankPlans(people, menu, cfg) {
   ].filter((r) => r && (!r.early || r.earlyCount > 0)); // an early plan exists only if someone accepts it
   return cands.sort((a, b) => a.perPerson - b.perPerson);
 }
+
+// Median of everyone's "longest I can stay" (1..CAP_HOURS, default CAP_HOURS), one vote per head like the
+// budget median; an even count rounds down so the stay is never overstated.
+export const stayHours = (people) =>
+  median(people.flatMap((p) => Array(heads(p)).fill(Math.min(Math.max(+p.hours || CAP_HOURS, 1), CAP_HOURS)))) ?? CAP_HOURS;
+
+// Recommended clock window for a slot: it starts when the slot starts and lasts `hours`, but never
+// runs past the slot's end (someone may be blocked in the next slot).
+export function slotWindow(slotId, hours) {
+  const s = SLOTS.find((x) => x.id === slotId);
+  return { start: s.start, end: Math.min(s.start + hours, s.end) };
+}
+export const clock = (h) => `${String(h).padStart(2, "0")}:00`;
 
 // Hourly room fee, picked automatically from the head count.
 // 2F: 金錢豹 official table (<=5 / <=10 / <=15 / VIP). 1F: small 600 / large 800; the source
@@ -200,9 +213,8 @@ export function plan(floor, people, menu, cfg) {
   const early = !!cfg.early; // food half price before 20:00 on both floors (社群.txt)
   const earlyCount = voters.reduce((s, p) => s + (p.early ? heads(p) : 0), 0);
   // Only 2F's official text limits the room fee to 1 hour before 20:00; 1F keeps its hours (ASSUMPTION).
-  // Billed hours = the shortest "longest I can stay" anyone entered (default 3 = the cap).
-  const stay = Math.min(CAP_HOURS, ...voters.map((p) => Math.min(Math.max(+p.hours || CAP_HOURS, 1), CAP_HOURS)));
-  const hours = early && floor === "2" ? 1 : stay;
+  // Billed hours = the median "longest I can stay" (see stayHours).
+  const hours = early && floor === "2" ? 1 : stayHours(voters);
   const room = withFee(roomFee(floor, n) * hours);
   const head = withFee(200 * n);
   // 1F requires ordering one hostess (site note, index.html), so at least 1 unit is always counted there.
