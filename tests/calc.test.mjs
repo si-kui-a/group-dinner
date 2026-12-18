@@ -89,19 +89,22 @@ test("1F, 2 people: small room + head fee on top, budget uses the median", () =>
   assert.equal(r.credit, 0);
 });
 
-test("hours: default 3, clamped to 1..3 on both floors", () => {
-  const one = [P("a")];
-  assert.equal(plan("2", one, menu, {}).room, 3960); // 1200*3*1.1
-  assert.equal(plan("2", one, menu, { hours: 0 }).room, 3960); // 0 -> default 3
-  assert.equal(plan("2", one, menu, { hours: 2 }).room, 2640); // 2400*1.1
-  assert.equal(plan("2", one, menu, { hours: 9 }).room, 3960); // capped at 3
-  assert.equal(plan("2", one, menu, { hours: 1 }).room, 1320);
-  const f1 = [P("a", { floor: "1" })];
+test("hours: per-person stay, default 3, clamped to 1..3, billed = everyone's minimum", () => {
+  const one = (hours) => [P("a", { hours })];
+  assert.equal(plan("2", one(undefined), menu, {}).room, 3960); // 1200*3*1.1
+  assert.equal(plan("2", one(0), menu, {}).room, 3960); // 0 -> default 3
+  assert.equal(plan("2", one(2), menu, {}).room, 2640); // 2400*1.1
+  assert.equal(plan("2", one(9), menu, {}).room, 3960); // capped at 3
+  assert.equal(plan("2", one(1), menu, {}).room, 1320);
   // 1F small room 600/h: 1h -> 660, 3h (default / capped) -> 1980
   for (const [hours, room, h] of [[undefined, 1980, 3], [1, 660, 1], [3, 1980, 3], [9, 1980, 3]]) {
-    const r = plan("1", f1, menu, { hours });
+    const r = plan("1", [P("a", { floor: "1", hours })], menu, {});
     assert.deepEqual([r.room, r.hours], [room, h], `hours=${hours}`);
   }
+  // the shortest stay wins, regardless of floor choice or order
+  const mixed = [P("a", { hours: 3 }), P("b", { hours: 2, floor: "1" }), P("c")];
+  assert.equal(plan("2", mixed, menu, {}).hours, 2);
+  assert.equal(plan("1", [...mixed].reverse(), menu, {}).hours, 2);
 });
 
 test("early bird (2F): 1h room, food half price, drinks full price", () => {
@@ -109,11 +112,11 @@ test("early bird (2F): 1h room, food half price, drinks full price", () => {
   // items 265 >= 220 -> spend 265; total 1320 + 265 = 1585
   const r = plan("2", [P("a", { dishes: ["F-a", "2-c"] })], menu, { early: true, hours: 3 });
   assert.deepEqual([r.hours, r.room, r.itemsSum, r.total, r.perPerson], [1, 1320, 265, 1585, 1585]);
-  // early bird is a 2F-only rule: on 1F it is ignored (3 room hours, food full price)
+  // 1F also gets half-price food (社群.txt) but keeps its room hours (the 1-hour rule is stated for 2F only)
   const f1 = plan("1", [P("a", { floor: "1", dishes: ["F-a"] })], menu, { early: true });
-  assert.equal(f1.early, false);
+  assert.equal(f1.early, true);
   assert.equal(f1.hours, 3);
-  assert.equal(f1.picked[0].line, withFee(350));
+  assert.equal(f1.picked[0].line, withFee(175));
 });
 
 test("earlyCount counts everyone who accepted the pre-20:00 entry, on both floors", () => {
@@ -172,8 +175,9 @@ test("every participant counts on both floors, whatever floor they chose", () =>
 test("room size follows the head count on both floors", () => {
   const group = (n) => Array.from({ length: n }, (_, k) => P("p" + k));
   for (const [n, f2, f1] of [[5, 1200, 600], [6, 1700, 600], [11, 2200, 800], [16, 3500, 800]]) {
-    assert.equal(plan("2", group(n), menu, { hours: 1 }).room, withFee(f2), `2F n=${n}`);
-    assert.equal(plan("1", group(n), menu, { hours: 1 }).room, withFee(f1), `1F n=${n}`);
+    const g = group(n).map((p) => ({ ...p, hours: 1 }));
+    assert.equal(plan("2", g, menu, {}).room, withFee(f2), `2F n=${n}`);
+    assert.equal(plan("1", g, menu, {}).room, withFee(f1), `1F n=${n}`);
   }
 });
 
@@ -362,6 +366,34 @@ test("topSlots: fewest blocked, then most hearts, then earliest date and slot id
   assert.deepEqual(topSlots(rows, [a, b], 6).at(-1).blocked, ["a"]); // the only blocked slot comes last
 });
 
+test("topSlots: composite score = available - blocked + hearts, so hearts can outweigh one blocked person", () => {
+  const a = P("a", { offDates: { "2027-01-02": ["eve"] } });
+  const b = P("b", { prefDates: ["2027-01-02"] });
+  const c = P("c", { prefDates: ["2027-01-02"] });
+  const rows = availability([a, b, c], ["2027-01-02", "2027-01-03"]);
+  const top = topSlots(rows, [a, b, c], 6);
+  // 01-02 eve: 3 - 1 + 2 = 4 ; 01-03 any slot: 3 + 0 = 3 ; 01-02 noon/early: 3 + 2 = 5
+  const eve = top.find((x) => x.date === "2027-01-02" && x.slot === "eve");
+  assert.equal(eve.score, 4);
+  assert.ok(top.indexOf(eve) < top.findIndex((x) => x.date === "2027-01-03"), "hearts lift the blocked slot above a hearts-free one");
+  assert.deepEqual(top.slice(0, 2).map((x) => x.score), [5, 5]);
+});
+
+test("menu: corkage fees are 2F drink items, listed at the official price and never halved by early entry", () => {
+  const cork = Object.fromEntries(MENU.filter((m) => m.cat === "自帶酒開瓶費").map((m) => [m.id, m]));
+  assert.deepEqual(["2-0805", "2-0806", "2-0807"].map((id) => [cork[id].price, cork[id].floor, cork[id].kind]), [[1000, "2", "drink"], [500, "2", "drink"], [30, "2", "drink"]]);
+  const r = plan("2", [P("a", { early: true, dishes: ["2-0805"] })], MENU, { early: true });
+  assert.equal(r.picked[0].line, withFee(1000));
+});
+
+test("rankPlans: early plan needs at least one acceptor, and earlyCount is reported", () => {
+  const none = rankPlans([P("a"), P("b")], menu, { hostess: 0 });
+  assert.ok(none.every((x) => !x.early));
+  const some = rankPlans([P("a", { early: true }), P("b")], menu, { hostess: 0 });
+  assert.equal(some.filter((x) => x.early).length, 2);
+  assert.ok(some.every((x) => x.earlyCount === 1));
+});
+
 test("rankPlans: both floors always listed from all 3 people, cheapest share first", () => {
   // n=3 everywhere (floor choice is irrelevant); head 600 -> 660.
   // 2F early: room 1200*1*1.1=1320 + 660 = 1980 -> 660 each.
@@ -369,11 +401,17 @@ test("rankPlans: both floors always listed from all 3 people, cheapest share fir
   // 2F late: 3960 + 660 = 4620 -> 1540 each.
   const people = [P("a", { budget: 99999 }), P("b", { budget: 99999 }), P("c", { floor: "1", budget: 99999 })];
   const r = rankPlans(people, menu, { hours: 3, early: false, hostess: 0 });
-  assert.deepEqual(r.map((x) => [x.floor, x.early, x.total, x.perPerson]), [["2", true, 1980, 660], ["1", false, 2926, 976], ["2", false, 4620, 1540]]);
+  // nobody accepted 20:00-before entry -> no early plans are listed at all
+  assert.deepEqual(r.map((x) => [x.floor, x.early, x.total, x.perPerson]), [["1", false, 2926, 976], ["2", false, 4620, 1540]]);
   assert.ok(r.every((x) => x.n === 3));
+  // one person accepts -> both floors' early plans appear (1F early: food-only discount, no dishes picked so same total)
+  const withEarly = rankPlans([{ ...people[0], early: true }, people[1], people[2]], menu, { hostess: 0 });
+  const key = (x) => `${x.floor}${x.early ? "e" : "l"}:${x.total}:${x.perPerson}:${x.earlyCount}`;
+  assert.deepEqual(withEarly.map(key).sort(), ["1e:2926:976:1", "1l:2926:976:1", "2e:1980:660:1", "2l:4620:1540:1"]);
+  assert.equal(withEarly[0].floor + withEarly[0].early, "2true");
   // even when everybody chose 1F, the 2F plans are still listed (and vice versa)
   const all1 = rankPlans([P("a", { floor: "1" }), P("b", { floor: "1" })], menu, { hours: 3, hostess: 0 });
-  assert.deepEqual(all1.map((x) => x.floor).sort(), ["1", "2", "2"]);
+  assert.deepEqual(all1.map((x) => x.floor).sort(), ["1", "2"]);
   assert.deepEqual(rankPlans([], menu, { hours: 3, hostess: 0 }), []);
 });
 

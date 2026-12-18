@@ -14,8 +14,6 @@ SECTIONS = [
     ("1F 舞廳 酒水單", "1", "drink"),
     ("2F KTV 酒水單", "2", "drink"),
 ]
-# Fees, not orderable items
-SKIP_CATEGORIES = {"自帶酒開瓶費"}
 
 
 def parse(text):
@@ -28,8 +26,6 @@ def parse(text):
         if ctx is None or len(cells) != 4 or not cells[3].isdigit():
             continue
         cat, code, name, price = cells
-        if cat in SKIP_CATEGORIES:
-            continue
         prefix = "F" if ctx[0] == "all" else ctx[0]
         items.append({"id": f"{prefix}-{code}", "floor": ctx[0], "kind": ctx[1],
                       "cat": cat, "name": name, "price": int(price)})

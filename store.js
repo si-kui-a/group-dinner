@@ -18,7 +18,10 @@ export function createStore(room) {
       try {
         const res = await fetch(base + path, { ...opts, cache: "no-store", headers: { ...headers, ...(opts.headers || {}) } });
         if (res.ok) return res.status === 204 ? null : res.json().catch(() => null);
-        if (res.status < 500 && res.status !== 429) throw new Error(`HTTP ${res.status}`);
+        if (res.status < 500 && res.status !== 429) {
+          // 401/403 on a write = the RLS lock on a row already submitted as final.
+          throw Object.assign(new Error(`HTTP ${res.status}`), { locked: res.status === 401 || res.status === 403 });
+        }
       } catch (e) {
         if (i === 2) throw e;
       }

@@ -1193,6 +1193,30 @@ export const MENU = [
 "price": 1400
 },
 {
+"id": "2-0805",
+"floor": "2",
+"kind": "drink",
+"cat": "自帶酒開瓶費",
+"name": "洋酒開瓶費",
+"price": 1000
+},
+{
+"id": "2-0806",
+"floor": "2",
+"kind": "drink",
+"cat": "自帶酒開瓶費",
+"name": "台酒開瓶費",
+"price": 500
+},
+{
+"id": "2-0807",
+"floor": "2",
+"kind": "drink",
+"cat": "自帶酒開瓶費",
+"name": "啤酒開瓶費",
+"price": 30
+},
+{
 "id": "2-1176",
 "floor": "2",
 "kind": "drink",

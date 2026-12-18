@@ -61,7 +61,7 @@ test("online store retries a 500 then succeeds, and gives up after 3 tries", asy
 
     calls = 0;
     globalThis.fetch = async () => (calls++, { ok: false, status: 401 });
-    await assert.rejects(() => s.list(), /HTTP 401/);
+    await assert.rejects(() => s.list(), (e) => /HTTP 401/.test(e.message) && e.locked === true); // RLS lock is flagged for the UI
     assert.equal(calls, 3); // 4xx is also retried; the last attempt rethrows
   } finally {
     globalThis.fetch = realFetch;

@@ -12,5 +12,10 @@ alter table public.responses enable row level security;
 -- Anyone holding the link may read and write; there is no login by design.
 create policy "read" on public.responses for select to anon using (true);
 create policy "insert" on public.responses for insert to anon with check (true);
-create policy "update" on public.responses for update to anon using (true) with check (true);
-create policy "delete" on public.responses for delete to anon using (true);
+-- Server-side lock: once a row has data.final = true it can no longer be overwritten or deleted
+-- by anon. Drafts and new nicks still work; the shared "__config" row stays writable.
+create policy "update" on public.responses for update to anon
+  using (nick = '__config' or data->'final' is distinct from 'true'::jsonb)
+  with check (true);
+create policy "delete" on public.responses for delete to anon
+  using (nick = '__config' or data->'final' is distinct from 'true'::jsonb);
