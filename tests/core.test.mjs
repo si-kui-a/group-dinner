@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { median, withFee, plan, availability, commonDays, dateRange, isBlocked, heads, headCount, MAX_EXTRA, topPlans, planTotal } from "../core.js";
+import { median, withFee, plan, availability, commonDays, topSlots, dateRange, isBlocked, heads, headCount, MAX_EXTRA, topPlans, planTotal } from "../core.js";
 
 const menu = [
   { id: "F-a", floor: "all", kind: "food", cat: "x", name: "A", price: 350 },
@@ -117,4 +117,24 @@ test("availability: weekday and date rules combine", () => {
   const days = commonDays(availability([a, b], dates));
   assert.ok(!days.find((d) => d.date === "2026-12-21"));
   assert.deepEqual(days.find((d) => d.date === "2026-12-22").slots, ["noon", "early"]);
+});
+
+test("topSlots: equal score -> day with more open slots wins, slots in time order", () => {
+  const ppl = [P("a", { offDates: { "2027-01-08": ["noon", "early"] } }), P("b"), P("c")];
+  const top = topSlots(availability(ppl, ["2027-01-08", "2027-01-10"]), ppl, 4);
+  assert.deepEqual(top.map((x) => `${x.date} ${x.slot}`), ["2027-01-10 noon", "2027-01-10 early", "2027-01-10 eve", "2027-01-08 eve"]);
+});
+
+test("topSlots: blocked companions weigh by heads on ties", () => {
+  const ppl = [P("a", { extra: 2, offDates: { "2027-01-08": ["eve"] } }), P("b", { offDates: { "2027-01-09": ["eve"] } })];
+  const top = topSlots(availability(ppl, ["2027-01-08", "2027-01-09"]), ppl, 6);
+  assert.equal(top.at(-1).date, "2027-01-08");
+  assert.equal(top.at(-1).slot, "eve");
+});
+
+test("topSlots: lostHeads counts companions of blocked people", () => {
+  const ppl = [P("a", { extra: 2, offDates: { "2027-01-08": ["eve"] } }), P("b")];
+  const x = topSlots(availability(ppl, ["2027-01-08"]), ppl, 3).find((s) => s.slot === "eve");
+  assert.equal(x.lostHeads, 3);
+  assert.equal(x.blocked.length, 1);
 });

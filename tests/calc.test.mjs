@@ -3,8 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, nearMisses, openDates, topSlots, rankPlans,
-  FIRST_DATE, LAST_DATE, SLOTS, stayHours, slotWindow, clock,
+  median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
+  FIRST_DATE, LAST_DATE, SLOTS, stayHours, slotWindow, upcoming, clock,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -342,18 +342,6 @@ test("availability: a slot is common only when nobody blocks it; weekday and dat
   assert.deepEqual(rows[1].slots.find((s) => s.id === "eve").blocked, ["b"]);
 });
 
-test("nearMisses: fewest absentees first, then earliest date; never lists fully free slots", () => {
-  const a = P("a", { offDates: { "2026-12-22": ["eve", "early"] } });
-  const b = P("b", { offDates: { "2026-12-22": ["eve"], "2026-12-21": ["noon", "early", "eve"] } });
-  const near = nearMisses(availability([a, b], ["2026-12-21", "2026-12-22"]), 3);
-  assert.deepEqual(near.map((x) => [x.date, x.slot, x.blocked.length]), [
-    ["2026-12-21", "noon", 1],
-    ["2026-12-21", "early", 1],
-    ["2026-12-21", "eve", 1],
-  ]);
-  assert.ok(near.every((x) => x.blocked.length > 0));
-});
-
 // ---------- fillable window and hidden dates ----------
 test("fillable window is 2027-01-02..2027-01-22 (21 days) and the last slot ends at 23:00", () => {
   const days = dateRange(new Date(2027, 0, 2), 21);
@@ -371,13 +359,13 @@ test("openDates: a date anyone blocked (any slot or its weekday) disappears for 
 });
 
 // ---------- ranked slots and plans ----------
-test("topSlots: fewest blocked, then most hearts, then earliest date and slot id", () => {
+test("topSlots: fewest blocked, then most hearts, then earliest date and slot time", () => {
   const a = P("a", { offDates: { "2027-01-02": ["eve"] } });
   const b = P("b", { prefDates: ["2027-01-03"] });
   const rows = availability([a, b], ["2027-01-02", "2027-01-03"]);
   assert.deepEqual(
     topSlots(rows, [a, b], 5).map((x) => [x.date, x.slot, x.hearts]),
-    [["2027-01-03", "early", 1], ["2027-01-03", "eve", 1], ["2027-01-03", "noon", 1], ["2027-01-02", "early", 0], ["2027-01-02", "noon", 0]],
+    [["2027-01-03", "noon", 1], ["2027-01-03", "early", 1], ["2027-01-03", "eve", 1], ["2027-01-02", "noon", 0], ["2027-01-02", "early", 0]],
   );
   assert.deepEqual(topSlots(rows, [a, b], 6).at(-1).blocked, ["a"]); // the only blocked slot comes last
 });
@@ -443,4 +431,16 @@ test("multi-user: results do not depend on the order people submitted, and a cha
   const after = rankPlans([...byNick.values()], menu, { hours: 3, hostess: 1 });
   assert.ok(after.every((x) => x.n === 8));
   assert.notEqual(run(base), JSON.stringify(after));
+});
+
+test("slotWindow: runs into later slots only while nobody is blocked there", () => {
+  const free = availability([P("a")], ["2027-01-10"])[0];
+  const busy = availability([P("a", { offDates: { "2027-01-10": ["eve"] } })], ["2027-01-10"])[0];
+  assert.deepEqual(slotWindow("early", 3, free), { start: 18, end: 21 });
+  assert.deepEqual(slotWindow("early", 3, busy), { start: 18, end: 20 });
+  assert.deepEqual(slotWindow("eve", 3, free), { start: 20, end: 23 });
+});
+
+test("upcoming: drops dates before today", () => {
+  assert.deepEqual(upcoming(["2027-01-02", "2027-01-03", "2027-01-04"], "2027-01-03"), ["2027-01-03", "2027-01-04"]);
 });
