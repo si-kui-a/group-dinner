@@ -81,7 +81,9 @@ export function plan(floor, people, menu, cfg) {
   const hours = floor === "1" ? 0 : early ? 1 : Math.min(Math.max(cfg.hours || 3, 1), CAP_HOURS);
   const room = withFee(roomFee(floor, n) * hours);
   const head = withFee(200 * n);
-  const hostess = withFee((floor === "2" ? 1800 : 260) * (cfg.hostess || 0));
+  // 1F requires ordering one hostess (site note, index.html), so at least 1 unit is always counted there.
+  const units = floor === "1" ? Math.max(1, cfg.hostess || 0) : cfg.hostess || 0;
+  const hostess = withFee((floor === "2" ? 1800 : 260) * units);
   const creditable = floor === "2"; // 2F head fee offsets food and drink; 1F does not
 
   const votes = {};
