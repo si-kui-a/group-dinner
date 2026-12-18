@@ -56,7 +56,8 @@ input[type=text], input:not([type]), input[type=number] {
 input:focus { outline: none; border-color: var(--blue-main); box-shadow: 0 0 0 4px rgba(142, 197, 255, .3); }
 .chip:focus-visible, summary:focus-visible { outline: 2px solid var(--blue-deep); outline-offset: 2px; }
 label { display: block; margin-top: .7rem; font-weight: 700; }
-.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0; align-items: center; }
+.party-n { min-width: 1.6em; text-align: center; font-size: 1.15rem; }
 .chip {
   font: inherit; font-weight: 700; min-height: 40px; border: 1.5px solid var(--blue-light); background: #fff; color: var(--text-main);
   border-radius: var(--radius-pill); padding: .3rem 1rem; cursor: pointer; transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s;
@@ -86,11 +87,15 @@ label { display: block; margin-top: .7rem; font-weight: 700; }
 .cat { margin: 1rem 0 .3rem; padding-bottom: .15rem; font-weight: 900; color: var(--blue-deep); border-bottom: 1.5px dashed var(--blue-border); }
 .cat::before { content: "✦ "; color: var(--accent-pink); }
 /* --v is the 0..1 share of the most-voted dish. Fallback is continuous; round() snaps it to 5 steps (0,1,2,3,4+ votes level). */
-.dish { display: flex; align-items: center; gap: .5rem; padding: .25rem .6rem; margin: 2px 0; border: 1px solid #e3f0ff; border-radius: 12px;
-  background: color-mix(in srgb, var(--blue-main) calc(var(--v, 0) * 100%), #fff); }
+.dish, .tag.heat { --heat: #3a78c8; }
+.dish { display: flex; align-items: center; gap: .5rem; padding: .25rem .6rem; margin: 2px 0; border: 1px solid #e3f0ff; border-radius: 12px; }
+.dish, .tag.heat { background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), #fff); }
 @supports (width: round(up, 1.5px, 1px)) {
-  .dish { --s: round(up, calc(var(--v, 0) * 4), 1); background: color-mix(in srgb, var(--blue-main) calc(var(--s) * 25%), #fff); }
+  .dish, .tag.heat { --s: round(up, calc(var(--v, 0) * 4), 1); background: color-mix(in srgb, var(--heat) calc(var(--s) * 25%), #fff); }
 }
+/* .hot = top vote level: background is dark, so flip text to white (contrast >= 4.5:1 on #3a78c8). */
+.dish.hot, .tag.heat.hot { color: #fff; }
+.dish.hot .votes, .tag.heat.hot b { color: #fff; }
 .dish label { margin: 0; flex: 1; font-weight: 500; }
 .dish .votes { color: var(--blue-deep); font: 700 .85rem var(--font-num); min-width: 2.5rem; text-align: right; }
 .dish .price { white-space: nowrap; min-width: 2.5rem; text-align: right; font-family: var(--font-num); }
@@ -138,4 +143,18 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .chip, input { transition: none; } }
 
 .chip:disabled,input:disabled{opacity:.5;cursor:not-allowed}
-body.locked .chip[data-wd],body.locked .chip[data-pick],body.locked .chip[data-pref],body.locked .chip[data-floor],body.locked #offSlots .chip{opacity:.6;cursor:not-allowed}
+.seg{display:inline-flex;gap:6px;flex-wrap:wrap}
+.seg .chip[data-view=early][aria-pressed=true]{background:linear-gradient(90deg,#ffeaf3,#dcecff);color:var(--blue-deep)}
+.save{background:var(--pink-soft);color:var(--pink-deep);border-radius:var(--radius-pill);padding:4px 12px;font-weight:600;font-size:.9rem}
+.note-grey{color:var(--text-muted);font-size:.85rem;margin:4px 0}
+.top5{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.top-card{border:1px solid var(--blue-border);border-radius:var(--radius-card);padding:14px;background:#fff}
+.top-card.first{border:2px solid var(--blue-main);box-shadow:0 0 12px rgba(142,197,255,.5)}
+.top-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rank{background:var(--blue-light);color:var(--blue-deep);border-radius:var(--radius-pill);padding:2px 10px;font-weight:700}
+.st{border-radius:var(--radius-pill);padding:2px 10px;font-size:.85rem;font-weight:600}
+.st-ok{background:#dff7ee;color:#2f8f6b}
+.st-near{background:var(--pink-soft);color:var(--pink-deep)}
+.st-over{background:#ffd9e6;color:#c2386f;border:1px solid var(--pink-deep)}
+.st-none{background:#eef3f8;color:var(--text-muted)}
+body.locked .chip[data-wd],body.locked .chip[data-pick],body.locked .chip[data-pref],body.locked .chip[data-floor],body.locked .chip[data-party],body.locked .chip[data-cosplay],body.locked #offSlots .chip{opacity:.6;cursor:not-allowed}
