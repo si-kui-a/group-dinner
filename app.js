@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
+import { EARLY_BEFORE, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -160,7 +160,7 @@ function renderResults() {
     const w = slotWindow(x.slot, stay, rows.find((r) => r.date === x.date));
     return `${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${clock(w.start)}–${clock(w.end)}`;
   };
-  const slots5 = named.length ? topSlots(rows, named, 5) : [];
+  const slots5 = named.length ? topSlots(rows, named, 5, viewEarly ? EARLY_BEFORE : Infinity) : [];
   const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）</p>` : "";
   const top5 = named.length
     ? slots5.map((x, i) => `<li>${i + 1}. ${when(x)}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `<span class="tag">${x.lostHeads} 人不行</span>：${x.blocked.map(esc).join("、")}` : '<span class="tag ok">全員可</span>'}</li>`).join("")
@@ -203,7 +203,7 @@ function renderResults() {
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
       <span class="seg">${chip("20:00 後入場", !viewEarly).replace("<button", '<button data-view="late"')}${chip("20:00 前入場（早鳥半價）", viewEarly).replace("<button", '<button data-view="early"')}</span>
     </div>
-    <p class="note-grey">早鳥僅餐點半價；2F 包廂只算 1 小時。</p>
+    <p class="note-grey">早鳥僅餐點半價；2F 包廂只算 1 小時；上方推薦與前五組只列 20:00 前入場的時段。</p>
     ${floorCards.length ? floorCards.map(planCard).join("") : '<p class="empty">尚無人填寫</p>'}
     <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
     <div class="chips">${chip("全部 Top 5", !fitOnly).replace("<button", '<button data-fit="all"')}${chip("僅符合預算區間", fitOnly).replace("<button", '<button data-fit="ok"')}</div>
