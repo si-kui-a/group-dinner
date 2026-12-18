@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, nearMisses, openDates, topSlots, rankPlans,
-  FIRST_DATE, LAST_DATE, SLOTS,
+  FIRST_DATE, LAST_DATE, SLOTS, stayHours, slotWindow, clock,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -101,10 +101,26 @@ test("hours: per-person stay, default 3, clamped to 1..3, billed = everyone's mi
     const r = plan("1", [P("a", { floor: "1", hours })], menu, {});
     assert.deepEqual([r.room, r.hours], [room, h], `hours=${hours}`);
   }
-  // the shortest stay wins, regardless of floor choice or order
+  // the median stay is billed, regardless of floor choice or order: [3,2,3] -> 3, [1,2,3] -> 2
   const mixed = [P("a", { hours: 3 }), P("b", { hours: 2, floor: "1" }), P("c")];
-  assert.equal(plan("2", mixed, menu, {}).hours, 2);
-  assert.equal(plan("1", [...mixed].reverse(), menu, {}).hours, 2);
+  assert.equal(plan("2", mixed, menu, {}).hours, 3);
+  const spread = [P("a", { hours: 1 }), P("b", { hours: 2, floor: "1" }), P("c", { hours: 3 })];
+  assert.equal(plan("2", spread, menu, {}).hours, 2);
+  assert.equal(plan("1", [...spread].reverse(), menu, {}).hours, 2);
+  // even count rounds down: [1,3] -> 2, [1,2] -> floor(1.5) = 1
+  assert.equal(stayHours([P("a", { hours: 1 }), P("b", { hours: 3 })]), 2);
+  assert.equal(stayHours([P("a", { hours: 1 }), P("b", { hours: 2 })]), 1);
+  // companions weigh in: a (1h) brings 2 -> heads [1,1,1,3] -> floor((1+1)/2) = 1
+  assert.equal(stayHours([P("a", { hours: 1, extra: 2 }), P("b", { hours: 3 })]), 1);
+  assert.equal(stayHours([]), 3); // nobody yet -> the cap
+});
+
+test("slotWindow: starts with the slot, lasts the stay, never past the slot end", () => {
+  assert.deepEqual(slotWindow("eve", 3), { start: 20, end: 23 });
+  assert.deepEqual(slotWindow("eve", 2), { start: 20, end: 22 });
+  assert.deepEqual(slotWindow("early", 3), { start: 18, end: 20 }); // clipped at 20:00
+  assert.deepEqual(slotWindow("noon", 3), { start: 13, end: 16 });
+  assert.equal(clock(9), "09:00");
 });
 
 test("early bird (2F): 1h room, food half price, drinks full price", () => {
