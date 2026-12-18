@@ -100,7 +100,7 @@ function renderResults() {
     : "尚無人填寫，你是第一位！";
 
   const common = days.length
-    ? days.slice(0, 20).map((d) => `<li>${esc(d.date)}（週${WEEKDAYS[new Date(d.date + "T00:00:00").getDay()]}）${d.slots.map((s) => esc(slotLabel(s))).join("、")}</li>`).join("")
+    ? days.slice(0, 21).map((d) => `<li>${esc(d.date)}（週${WEEKDAYS[new Date(d.date + "T00:00:00").getDay()]}）${d.slots.map((s) => esc(slotLabel(s))).join("、")}</li>`).join("")
     : "";
   const near = !days.length && named.length
     ? `<p class="warn">目前沒有所有人都可以的時段。最接近的：</p><ul>${nearMisses(rows).map((x) => `<li>${esc(x.date)} ${esc(slotLabel(x.slot))}，不行：${x.blocked.map(esc).join("、")}</li>`).join("")}</ul>`
@@ -111,7 +111,7 @@ function renderResults() {
     <p>${named.length ? named.map((p) => esc(p.nick)).join("、") : '<span class="empty">尚無資料</span>'}</p>
     <h3>樓層票數</h3>
     <p>1F 舞廳 ${votes[1]}・2F KTV ${votes[2]}・都可以 ${votes.any}</p>
-    <h3>大家共同可以的時段${days.length > 20 ? "（前 20 天）" : ""}</h3>
+    <h3>大家共同可以的時段${days.length > 21 ? "（前 21 天）" : ""}</h3>
     ${common ? `<ul>${common}</ul>` : near || '<p class="empty">尚無資料</p>'}
     <h3>建議方案</h3>
     <div class="chips">

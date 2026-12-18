@@ -282,3 +282,10 @@ test("openDates: a date anyone blocked (any slot or its weekday) disappears for 
   assert.deepEqual(openDates([P("a", { offWeek: { 1: ["eve"] } })], days), ["2027-01-02", "2027-01-03"]);
   assert.deepEqual(openDates([P("a", { offDates: { "2027-01-03": [] }, offWeek: { 1: [] } })], days), days); // empty = not blocked
 });
+
+test("common-slot list in app.js shows every day of the 21-day window", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const days = dateRange(new Date(2027, 0, 2), 21).length;
+  assert.ok(src.includes(`days.slice(0, ${days})`), "list must not cut below the window length");
+  assert.ok(src.includes(`days.length > ${days}`), "truncation label must only appear above the window length");
+});
