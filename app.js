@@ -121,7 +121,13 @@ const planCard = ({ r, l }) => {
   const alt = r.combos.slice(1).map((c, i) => `<li>第 ${i + 2} 組：${c.items.map((m) => esc(m.name)).join("、")}（♡ ${c.votes}・合計 ${c.total}・每人 ${c.perPerson}）</li>`).join("");
   const alts = alt ? `<p class="note">其他高票組合（同樣符合預算中位數）</p><ul>${alt}</ul>` : "";
   const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num" title="${m.votes} 票">♡ ${m.votes}</td><td class="num">${m.line}</td></tr>`).join("");
-  const skip = r.skipped.length ? `<p class="note">超出預算、未列入：${r.skipped.map((m) => esc(m.name)).join("、")}</p>` : "";
+  // Over-budget dishes stay listed with their price; the extra cost and per-person figure are shown in red.
+  const allSum = r.voted.reduce((s, m) => s + m.line, 0);
+  const allTotal = r.creditable
+    ? r.total - Math.max(r.head, r.itemsSum) + Math.max(r.head, allSum)
+    : r.total + allSum - r.itemsSum;
+  const skipRows = r.skipped.map((m) => `<tr class="over-row"><td>${esc(m.name)}（超出預算）</td><td class="num">♡ ${m.votes}</td><td class="num">${m.line}</td></tr>`).join("");
+  const skip = r.skipped.length ? `<p class="over">全部列入：合計 <b>${allTotal}</b>・每人 <b>${Math.ceil(allTotal / r.n)}</b>，超出預算中位數 ${allTotal - r.cap * r.n}（${Math.ceil(allTotal / r.n) - r.cap} / 人）</p>` : "";
   const over = r.overBudget ? `<p class="over">固定費用（包廂、人頭、公關）已超過人均中位數，請調高預算或換樓層。</p>` : "";
   const lateOnes = r.early && r.earlyCount < r.n ? `<p class="warn">有 ${r.n - r.earlyCount} 人未勾選接受 20:00 前入場，此方案需他們提早到。</p>` : "";
   const head = `人頭費 200×${r.n}`;
@@ -130,7 +136,7 @@ const planCard = ({ r, l }) => {
   return `<div class="card"><div class="card-head"><b class="pill-title">${planName(r)}</b><span class="meta">${r.n} 人・預算中位數 ${r.cap ?? "—"}/人・${r.earlyCount}／${r.n} 人接受 20:00 前入場</span></div>
     <table><tr><td>${esc(r.roomName)}（${r.n} 人）${r.hours} 小時</td><td></td><td class="num">${r.room}</td></tr>
     <tr><td>${head}</td><td></td><td class="num">${r.head}</td></tr>
-    ${r.hostess ? `<tr><td>公關</td><td></td><td class="num">${r.hostess}</td></tr>` : ""}${rows}${credit}</table>
+    ${r.hostess ? `<tr><td>公關</td><td></td><td class="num">${r.hostess}</td></tr>` : ""}${rows}${skipRows}${credit}</table>
     <div class="total"><span>合計 <b>${r.total}</b></span><span>每人 <b>${r.perPerson}</b></span>${saveTag}</div>
     <p class="note">均攤：合計 ${r.total} ÷ ${r.n} 人，無條件進位${split ? `，多收 ${split} 元` : "，剛好整除"}；以上金額皆已含一成服務費${r.creditable ? "。2F 人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。1F 人頭費不可抵餐飲"}</p>${over}${lateOnes}${skip}${alts}</div>`;
 };

@@ -156,5 +156,8 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 .st-ok{background:#dff7ee;color:#2f8f6b}
 .st-near{background:var(--pink-soft);color:var(--pink-deep)}
 .st-over{background:#ffd9e6;color:#c2386f;border:1px solid var(--pink-deep)}
+.over, .over b, .over-row td, .st-over, .st-near { color: #d00000; }
+.over-row td { text-decoration: none; }
+.top-card:has(.st-over) .total b { color: #d00000; }
 .st-none{background:#eef3f8;color:var(--text-muted)}
 body.locked .chip[data-wd],body.locked .chip[data-pick],body.locked .chip[data-pref],body.locked .chip[data-floor],body.locked .chip[data-party],body.locked .chip[data-cosplay],body.locked #offSlots .chip{opacity:.6;cursor:not-allowed}
