@@ -9,6 +9,7 @@ export const SLOTS = [
   { id: "early", label: "18–20", start: 18, end: 20 },
   { id: "eve", label: "20–23", start: 20, end: 23 },
 ];
+export const EARLY_BEFORE = 20; // early-bird entry must be before this hour
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
 
@@ -65,7 +66,8 @@ export const commonDays = (rows) =>
 
 // Top date+slot combos by one composite score: every person who can come = +1, every
 // "preferred date" heart = +1 (score = people - blocked + hearts). Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
-export function topSlots(rows, people, limit = 5) {
+// beforeHour: only slots that start before it (early-bird view passes 20: entry must be before 20:00).
+export function topSlots(rows, people, limit = 5, beforeHour = Infinity) {
   const hearts = {};
   const weight = Object.fromEntries(people.map((p) => [p.nick, heads(p)]));
   people.forEach((p) => (p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + heads(p))));
@@ -76,7 +78,7 @@ export function topSlots(rows, people, limit = 5) {
   const slotOrder = (id) => SLOTS.findIndex((s) => s.id === id);
   return rows
     .flatMap((r) =>
-      r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), hearts: hearts[r.date] || 0, score: total - lost(s.blocked) + (hearts[r.date] || 0) })),
+      r.slots.filter((s) => SLOTS[slotOrder(s.id)].start < beforeHour).map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), hearts: hearts[r.date] || 0, score: total - lost(s.blocked) + (hearts[r.date] || 0) })),
     )
     .sort((a, b) => b.score - a.score || lost(a.blocked) - lost(b.blocked) || dayLost[a.date] - dayLost[b.date] || a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot))
     .slice(0, limit);

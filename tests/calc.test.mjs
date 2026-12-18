@@ -444,3 +444,13 @@ test("slotWindow: runs into later slots only while nobody is blocked there", () 
 test("upcoming: drops dates before today", () => {
   assert.deepEqual(upcoming(["2027-01-02", "2027-01-03", "2027-01-04"], "2027-01-03"), ["2027-01-03", "2027-01-04"]);
 });
+
+test("topSlots: beforeHour 20 keeps only noon and early slots", () => {
+  const a = { nick: "a", offWeek: {}, offDates: { "2027-01-08": ["noon", "early"] } };
+  const rows = availability([a], ["2027-01-08", "2027-01-09"]);
+  assert.ok(topSlots(rows, [a], 6).some((x) => x.slot === "eve"));
+  const early = topSlots(rows, [a], 6, 20);
+  assert.equal(early.length, 4);
+  assert.ok(early.every((x) => x.slot !== "eve"));
+  assert.equal(early[0].date, "2027-01-09"); // a is blocked 1/8 before 20:00, so 1/9 wins
+});
