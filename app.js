@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, nearMisses, plan, openDates } from "./core.js";
+import { SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, rankPlans } from "./core.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,11 @@ const me = { nick: "", floor: null, budget: null, dishes: [], offDates: {}, offW
 let cfg = { hours: 3, early: false, hostess: 0 };
 let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
+// Set only after the final submit succeeded; this nick can no longer be edited from this browser.
+let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
+let showCmp = false; // UI-only: show the before/after 20:00 price comparison
 let timer = null;
+const locked = () => !!finalNick && me.nick.trim() === finalNick;
 const dates = dateRange(new Date(2027, 0, 2), 21); // 1/2 .. 1/22, matches FIRST_DATE..LAST_DATE in core.js
 let selDate = "";
 
@@ -73,23 +77,30 @@ function renderMenu() {
 }
 
 // ---- results (re-rendered on every poll) ----
-const planCard = (floor, shared) => {
-  const r = plan(floor, people, MENU, shared);
-  if (!r) return `<div class="card"><b>${FLOOR_NAME[floor]}</b><p class="empty">尚無人選此樓層</p></div>`;
+// Everyone's stored data plus my unsubmitted draft; the draft is a preview only until "送出".
+const roster = () => {
+  const mine = me.nick.trim();
+  const others = people.filter((p) => p.nick && p.nick !== mine);
+  return mine ? [...others, { ...me, nick: mine }] : others;
+};
+const planName = (r) => (r.floor === "1" ? "1F 舞廳" : r.early ? "2F KTV・20:00 前入場（早鳥）" : "2F KTV・20:00 後入場");
+const planCard = (r) => {
+  const floor = r.floor;
   const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num" title="${m.votes} 票">♡ ${m.votes}</td><td class="num">${m.line}</td></tr>`).join("");
   const skip = r.skipped.length ? `<p class="note">超出預算、未列入：${r.skipped.map((m) => esc(m.name)).join("、")}</p>` : "";
   const over = r.overBudget ? `<p class="warn">光是固定費用（包廂、人頭、公關）就超過人均中位數，請調高預算或換樓層。</p>` : "";
   const head = `人頭費 200×${r.n}`;
   const credit = r.credit ? `<tr><td>人頭費抵餐飲</td><td></td><td class="num">−${r.credit}</td></tr>` : "";
-  return `<div class="card"><b>${FLOOR_NAME[floor]}</b>・${r.n} 人・預算中位數 ${r.cap ?? "—"}/人
+  const split = r.perPerson * r.n - r.total;
+  return `<div class="card"><b>${planName(r)}</b>・${r.n} 人・預算中位數 ${r.cap ?? "—"}/人
     <table>${floor === "1" ? "" : `<tr><td>包廂 ${r.hours} 小時</td><td></td><td class="num">${r.room}</td></tr>`}
     <tr><td>${head}</td><td></td><td class="num">${r.head}</td></tr>
     ${r.hostess ? `<tr><td>公關</td><td></td><td class="num">${r.hostess}</td></tr>` : ""}${rows}${credit}</table>
-    <p><b>合計 ${r.total}・每人 ${r.perPerson}</b>（以上金額皆已含一成服務費；每人無條件進位）${r.creditable ? "。2F 人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。1F 人頭費不可抵餐飲"}</p>${over}${skip}</div>`;
+    <p><b>合計 ${r.total}・每人 ${r.perPerson}</b>（均攤：合計 ${r.total} ÷ ${r.n} 人，無條件進位${split ? `，多收 ${split} 元` : "，剛好整除"}；以上金額皆已含一成服務費）${r.creditable ? "。2F 人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。1F 人頭費不可抵餐飲"}</p>${over}${skip}</div>`;
 };
 
 function renderResults() {
-  const named = people.filter((p) => p.nick);
+  const named = roster();
   const rows = availability(named, dates);
   const days = commonDays(rows);
   const budgets = named.map((p) => p.budget).filter((b) => b > 0);
@@ -102,11 +113,19 @@ function renderResults() {
     ? `${named.length} 人填寫・共同可行 ${days.length} 天・人均中位數 ${med ?? "—"}・樓層領先：${named.some((p) => p.floor) ? lead : "—"}`
     : "尚無人填寫，你是第一位！";
 
-  const common = days.length
-    ? days.slice(0, 21).map((d) => `<li>${esc(d.date)}（週${WEEKDAYS[new Date(d.date + "T00:00:00").getDay()]}）${d.slots.map((s) => esc(slotLabel(s))).join("、")}</li>`).join("")
+  const top5 = named.length
+    ? topSlots(rows, named, 5).map((x, i) => `<li>${i + 1}. ${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${esc(slotLabel(x.slot))}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `不行：${x.blocked.map(esc).join("、")}` : "全員可"}</li>`).join("")
     : "";
-  const near = !days.length && named.length
-    ? `<p class="warn">目前沒有所有人都可以的時段。最接近的：</p><ul>${nearMisses(rows).map((x) => `<li>${esc(x.date)} ${esc(slotLabel(x.slot))}，不行：${x.blocked.map(esc).join("、")}</li>`).join("")}</ul>`
+  const ranked = rankPlans(named, MENU, cfg, 3);
+  const dishVotes = {};
+  named.forEach((p) => (p.dishes || []).forEach((id) => (dishVotes[id] = (dishVotes[id] || 0) + 1)));
+  const topDishes = MENU.filter((m) => dishVotes[m.id]).sort((a, b) => dishVotes[b.id] - dishVotes[a.id] || a.id.localeCompare(b.id)).slice(0, 3);
+  const early = plan("2", named, MENU, { ...cfg, early: true });
+  const late = plan("2", named, MENU, { ...cfg, early: false });
+  const cmp = showCmp
+    ? early && late
+      ? `<p>2F 20:00 後入場 每人 ${late.perPerson}（合計 ${late.total}）／20:00 前入場 每人 ${early.perPerson}（合計 ${early.total}），差 ${late.perPerson - early.perPerson} 元/人。早鳥只有餐點半價、包廂只算 1 小時。</p>`
+      : '<p class="empty">尚無人選 2F，無法比較。</p>'
     : "";
 
   const tally = {};
@@ -121,16 +140,19 @@ function renderResults() {
     <p>${named.length ? named.map((p) => esc(p.nick)).join("、") : '<span class="empty">尚無資料</span>'}</p>
     <h3>樓層票數</h3>
     <p>1F 舞廳 ${votes[1]}・2F KTV ${votes[2]}・都可以 ${votes.any}</p>
-    <h3>大家共同可以的時段${days.length > 21 ? "（前 21 天）" : ""}</h3>
-    ${common ? `<ul>${common}</ul>` : near || '<p class="empty">尚無資料</p>'}
+    <h3>前五組日期與時段</h3>
+    ${top5 ? `<ul>${top5}</ul>` : '<p class="empty">尚無資料</p>'}
     ${pref}
-    <h3>建議方案</h3>
+    <h3>最多人選的餐點／酒水</h3>
+    <p>${topDishes.length ? topDishes.map((m) => `${esc(m.name)} ♡ ${dishVotes[m.id]}`).join("・") : '<span class="empty">尚無資料</span>'}</p>
+    <h3>前三組方案</h3>
     <div class="chips">
-      ${chip("2F 早鳥（20:00 前入場，餐點半價；建議 19:30 前）", cfg.early).replace("<button", '<button data-cfg="early"')}
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
+      ${chip("比較 20:00 前後入場", showCmp).replace("<button", '<button data-cmp="1"')}
       <label>2F 包廂小時 <input id="hours" type="number" min="1" max="${CAP_HOURS}" value="${cfg.hours}" style="width:4rem"></label>
     </div>
-    ${planCard("2", cfg)}${planCard("1", { ...cfg, early: false })}
+    ${cmp}
+    ${ranked.length ? ranked.map(planCard).join("") : '<p class="empty">尚無人選樓層</p>'}
     <p class="note">價格依自備文件（金錢豹.txt），實際以現場為準。</p>`;
 
   const count = (id) => named.filter((p) => p.dishes?.includes(id)).length;
@@ -159,19 +181,41 @@ async function poll() {
   }
 }
 
-let saveT;
-function queueSave() {
-  clearTimeout(saveT);
-  saveT = setTimeout(async () => {
-    const nick = me.nick.trim();
-    if (!nick) return;
-    if (savedNick && savedNick !== nick) await store.remove(savedNick);
-    savedNick = nick;
-    localStorage.setItem(`gd:me:${room}`, nick);
+// Any change only updates the local draft and the live preview; nothing reaches the database until submit().
+function touch() {
+  if (!locked()) localStorage.setItem(`gd:draft:${room}`, JSON.stringify(me));
+  if (document.activeElement?.id !== "hours") renderResults();
+}
+const say = (t) => { $("submitNote").textContent = t; };
+function applyLock() {
+  const on = locked();
+  ["nick", "budget", "submit"].forEach((id) => ($(id).disabled = on));
+  document.body.classList.toggle("locked", on);
+  if (on) say("已送出最終選擇，不能再修改。");
+}
+async function submit() {
+  if (locked()) return;
+  const nick = me.nick.trim();
+  if (!nick || nick === CONFIG_NICK) return say("請先填暱稱。");
+  if (!me.floor) return say("請先選樓層。");
+  $("submit").disabled = true;
+  try {
+    const rows = await store.list();
+    if (rows.some((r) => r.nick === nick && r.final)) return say("這個暱稱已有人送出最終選擇，不能覆蓋，請換暱稱。");
+    if (!confirm("送出後不能再修改，確定送出嗎？")) return say("已取消，尚未送出。");
     const { nick: _n, ...data } = me;
-    await store.save(nick, data);
-    poll();
-  }, 400);
+    await store.save(nick, { ...data, final: true });
+    finalNick = savedNick = nick;
+    localStorage.setItem(`gd:me:${room}`, nick);
+    localStorage.setItem(`gd:final:${room}`, nick);
+    localStorage.removeItem(`gd:draft:${room}`);
+    await poll();
+  } catch {
+    say("送出失敗，請稍後再按一次。");
+  } finally {
+    applyLock();
+    if (!locked()) $("submit").disabled = false;
+  }
 }
 const saveCfg = async () => {
   const { ...data } = cfg;
@@ -182,7 +226,16 @@ const saveCfg = async () => {
 // ---- events ----
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (!b) return;
+  if (!b || b.id === "submit") return;
+  if (b.dataset.cmp) {
+    showCmp = !showCmp;
+    return renderResults();
+  }
+  if (b.dataset.cfg === "hostess") {
+    cfg.hostess = cfg.hostess > 0 ? 0 : 1;
+    return saveCfg();
+  }
+  if (locked()) return;
   if (b.dataset.wd !== undefined) {
     const d = b.dataset.wd;
     me.offWeek[d] = toggle(me.offWeek[d] || [], b.dataset.slot);
@@ -199,14 +252,8 @@ document.addEventListener("click", (e) => {
   } else if (b.dataset.floor) {
     me.floor = b.dataset.floor;
     renderFloor();
-  } else if (b.dataset.cfg === "early") {
-    cfg.early = !cfg.early;
-    return saveCfg();
-  } else if (b.dataset.cfg === "hostess") {
-    cfg.hostess = cfg.hostess > 0 ? 0 : 1;
-    return saveCfg();
   } else return;
-  queueSave();
+  touch();
 });
 document.addEventListener("change", (e) => {
   const t = e.target;
@@ -214,24 +261,32 @@ document.addEventListener("change", (e) => {
     cfg.hours = Math.min(Math.max(+t.value || 3, 1), CAP_HOURS);
     saveCfg();
   } else if (t.dataset.dish) {
+    if (locked()) { t.checked = me.dishes.includes(t.dataset.dish); return; }
     me.dishes = toggle(me.dishes, t.dataset.dish);
-    queueSave();
+    touch();
   }
 });
-$("nick").addEventListener("input", (e) => { me.nick = e.target.value; queueSave(); });
-$("budget").addEventListener("input", (e) => { me.budget = +e.target.value > 0 ? +e.target.value : null; queueSave(); });
+$("nick").addEventListener("input", (e) => { me.nick = e.target.value; say(""); touch(); });
+$("budget").addEventListener("input", (e) => { me.budget = +e.target.value > 0 ? +e.target.value : null; touch(); });
+$("submit").addEventListener("click", submit);
 
 // ---- boot ----
 (async function boot() {
-  if (savedNick) {
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem(`gd:draft:${room}`) || "null"); } catch { /* ignore corrupt draft */ }
+  if (draft && !finalNick) {
+    Object.assign(me, draft);
+  } else if (savedNick) {
+    me.nick = savedNick; // keep the lock even if the server is unreachable
     const mine = (await store.list().catch(() => [])).find((r) => r.nick === savedNick);
     if (mine) {
-      const { nick, ...rest } = mine;
+      const { nick, final: _f, ...rest } = mine;
       Object.assign(me, { nick }, rest);
-      $("nick").value = nick;
-      $("budget").value = me.budget ?? "";
     }
   }
+  $("nick").value = me.nick;
+  $("budget").value = me.budget ?? "";
+  applyLock();
   renderWeek(); renderOffDate(); renderFloor(); renderMenu();
   await poll();
   timer = setInterval(() => { if (!document.hidden) poll(); }, 3000);

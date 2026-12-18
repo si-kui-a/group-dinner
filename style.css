@@ -75,3 +75,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 details { margin: .4rem 0; }
 summary { cursor: pointer; color: var(--peri-d); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .chip { transition: none; } }
+
+.chip:disabled,input:disabled{opacity:.5;cursor:not-allowed}
+body.locked .chip[data-wd],body.locked .chip[data-pick],body.locked .chip[data-pref],body.locked .chip[data-floor],body.locked #offSlots .chip{opacity:.6;cursor:not-allowed}

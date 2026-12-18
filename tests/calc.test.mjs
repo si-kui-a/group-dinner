@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  median, withFee, plan, roomFee, dateRange, weekdayOf, availability, nearMisses, openDates,
+  median, withFee, plan, roomFee, dateRange, weekdayOf, availability, nearMisses, openDates, topSlots, rankPlans,
   FIRST_DATE, LAST_DATE, SLOTS,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
@@ -283,9 +283,24 @@ test("openDates: a date anyone blocked (any slot or its weekday) disappears for 
   assert.deepEqual(openDates([P("a", { offDates: { "2027-01-03": [] }, offWeek: { 1: [] } })], days), days); // empty = not blocked
 });
 
-test("common-slot list in app.js shows every day of the 21-day window", async () => {
-  const src = (await import("node:fs")).readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  const days = dateRange(new Date(2027, 0, 2), 21).length;
-  assert.ok(src.includes(`days.slice(0, ${days})`), "list must not cut below the window length");
-  assert.ok(src.includes(`days.length > ${days}`), "truncation label must only appear above the window length");
+// ---------- ranked slots and plans ----------
+test("topSlots: fewest blocked, then most hearts, then earliest date and slot id", () => {
+  const a = P("a", { offDates: { "2027-01-02": ["eve"] } });
+  const b = P("b", { prefDates: ["2027-01-03"] });
+  const rows = availability([a, b], ["2027-01-02", "2027-01-03"]);
+  assert.deepEqual(
+    topSlots(rows, [a, b], 5).map((x) => [x.date, x.slot, x.hearts]),
+    [["2027-01-03", "early", 1], ["2027-01-03", "eve", 1], ["2027-01-03", "noon", 1], ["2027-01-02", "early", 0], ["2027-01-02", "noon", 0]],
+  );
+  assert.deepEqual(topSlots(rows, [a, b], 6).at(-1).blocked, ["a"]); // the only blocked slot comes last
+});
+
+test("rankPlans: more voters first, then cheaper share; early bird 2F = 1 room hour", () => {
+  // 2F x2: late 1200*3*1.1=3960 + head 440 = 4400 -> 2200 each; early 1200*1*1.1=1320 + 440 = 1760 -> 880 each.
+  // 1F x1: head 220 + mandatory hostess 260*1.1=286 = 506.
+  const people = [P("a", { budget: 99999 }), P("b", { budget: 99999 }), P("c", { floor: "1", budget: 99999 })];
+  const r = rankPlans(people, menu, { hours: 3, early: false, hostess: 0 });
+  assert.deepEqual(r.map((x) => [x.floor, x.early, x.total]), [["2", true, 1760], ["2", false, 4400], ["1", false, 506]]);
+  assert.equal(rankPlans([P("a")], menu, { hours: 3, hostess: 0 }, 1).length, 1);
+  assert.deepEqual(rankPlans([], menu, { hours: 3, hostess: 0 }), []);
 });
