@@ -63,15 +63,6 @@ export const commonDays = (rows) =>
     .map((r) => ({ date: r.date, slots: r.slots.filter((s) => !s.blocked.length).map((s) => s.id) }))
     .filter((r) => r.slots.length);
 
-// When no slot suits everyone, show the slots with the fewest absentees.
-export function nearMisses(rows, limit = 5) {
-  return rows
-    .flatMap((r) => r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked })))
-    .filter((x) => x.blocked.length)
-    .sort((a, b) => a.blocked.length - b.blocked.length || a.date.localeCompare(b.date))
-    .slice(0, limit);
-}
-
 // Top date+slot combos by one composite score: every person who can come = +1, every
 // "preferred date" heart = +1 (score = people - blocked + hearts). Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
 export function topSlots(rows, people, limit = 5) {
@@ -109,12 +100,20 @@ export function rankPlans(people, menu, cfg) {
 export const stayHours = (people) =>
   median(people.flatMap((p) => Array(heads(p)).fill(Math.min(Math.max(+p.hours || CAP_HOURS, 1), CAP_HOURS)))) ?? CAP_HOURS;
 
-// Recommended clock window for a slot: it starts when the slot starts and lasts `hours`, but never
-// runs past the slot's end (someone may be blocked in the next slot).
-export function slotWindow(slotId, hours) {
-  const s = SLOTS.find((x) => x.id === slotId);
-  return { start: s.start, end: Math.min(s.start + hours, s.end) };
+// Recommended clock window for a slot: it starts when the slot starts and lasts `hours`. It runs on into
+// the following slots only while nobody is blocked there (`row` = that date's availability row);
+// without `row` it is cut at the slot end.
+export function slotWindow(slotId, hours, row) {
+  const i = SLOTS.findIndex((x) => x.id === slotId);
+  let end = SLOTS[i].end;
+  for (let j = i + 1; j < SLOTS.length && end < SLOTS[i].start + hours; j++) {
+    if (row && !row.slots.find((x) => x.id === SLOTS[j].id)?.blocked.length) end = SLOTS[j].end;
+    else break;
+  }
+  return { start: SLOTS[i].start, end: Math.min(SLOTS[i].start + hours, end) };
 }
+// Dates from `today` on (YYYY-MM-DD); the fixed fillable range ignores the clock otherwise.
+export const upcoming = (dates, today) => dates.filter((d) => d >= today);
 export const clock = (h) => `${String(h).padStart(2, "0")}:00`;
 
 // Hourly room fee, picked automatically from the head count.

@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans } from "./core.js";
+import { stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,7 @@ let viewEarly = false; // UI-only (never saved): which 20:00 slot the floor card
 let fitOnly = false; // UI-only: Top 5 filter
 let timer = null;
 const locked = () => !!finalNick && me.nick.trim() === finalNick;
-const dates = dateRange(new Date(2027, 0, 2), 21); // 1/2 .. 1/22, matches FIRST_DATE..LAST_DATE in core.js
+const dates = upcoming(dateRange(new Date(2027, 0, 2), 21), ymd(new Date())); // 1/2 .. 1/22, matches FIRST_DATE..LAST_DATE in core.js
 let selDate = "";
 
 // ---- inputs (rendered once so polling never steals focus) ----
@@ -157,7 +157,7 @@ function renderResults() {
 
   const stay = stayHours(named);
   const when = (x) => {
-    const w = slotWindow(x.slot, stay);
+    const w = slotWindow(x.slot, stay, rows.find((r) => r.date === x.date));
     return `${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${clock(w.start)}–${clock(w.end)}`;
   };
   const slots5 = named.length ? topSlots(rows, named, 5) : [];
