@@ -27,7 +27,7 @@ const chip = (text, on, extra = "") => `<button type="button" class="chip ${extr
 function renderWeek() {
   const head = `<span></span>${SLOTS.map((s) => `<span class="note">${esc(s.label)}</span>`).join("")}`;
   const rows = WEEKDAYS.map((w, d) =>
-    `<span>週${w}</span>` + SLOTS.map((s) => `<button type="button" class="chip on-off" data-wd="${d}" data-slot="${s.id}" aria-pressed="${!!me.offWeek[d]?.includes(s.id)}">不行</button>`).join(""),
+    `<span>週${w}</span>` + SLOTS.map((s) => `<button type="button" class="chip on-off" data-wd="${d}" data-slot="${s.id}" aria-pressed="${!!me.offWeek[d]?.includes(s.id)}" aria-label="週${w} ${esc(s.label)} 不行" title="不行">✕</button>`).join(""),
   ).join("");
   $("weekGrid").innerHTML = head + rows;
 }
@@ -44,7 +44,7 @@ function renderOffDate() {
     return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
   }).join("");
   $("hiddenNote").textContent = shown.length < dates.length ? `已有人不行的 ${dates.length - shown.length} 天已自動隱藏，不必再填。` : "";
-  $("offSlots").innerHTML = selDate ? SLOTS.map((s) => `<button type="button" class="chip on-off" data-slot="${s.id}" aria-pressed="${!!me.offDates[selDate]?.includes(s.id)}">${esc(s.label)} 不行</button>`).join("") : "";
+  $("offSlots").innerHTML = selDate ? SLOTS.map((s) => `<button type="button" class="chip on-off" data-slot="${s.id}" aria-pressed="${!!me.offDates[selDate]?.includes(s.id)}" aria-label="${esc(s.label)} 不行">${esc(s.label)} ✕</button>`).join("") : "";
 }
 
 function renderFloor() {
@@ -73,7 +73,7 @@ function renderMenu() {
 const planCard = (floor, shared) => {
   const r = plan(floor, people, MENU, shared);
   if (!r) return `<div class="card"><b>${FLOOR_NAME[floor]}</b><p class="empty">尚無人選此樓層</p></div>`;
-  const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num">${m.votes} 票</td><td class="num">${m.line}</td></tr>`).join("");
+  const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num" title="${m.votes} 票">♡ ${m.votes}</td><td class="num">${m.line}</td></tr>`).join("");
   const skip = r.skipped.length ? `<p class="note">超出預算、未列入：${r.skipped.map((m) => esc(m.name)).join("、")}</p>` : "";
   const over = r.overBudget ? `<p class="warn">光是固定費用（包廂、人頭、公關）就超過人均中位數，請調高預算或換樓層。</p>` : "";
   const head = `人頭費 200×${r.n}`;
@@ -129,7 +129,7 @@ function renderResults() {
     const row = document.querySelector(`[data-row="${m.id}"]`);
     if (!row) continue;
     row.style.setProperty("--v", v / top);
-    row.querySelector(".votes").textContent = v ? `${v} 人` : "";
+    row.querySelector(".votes").textContent = v ? `♡ ${v}` : "";
   }
 }
 
