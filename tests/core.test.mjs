@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { median, withFee, plan, availability, commonDays, dateRange, isBlocked } from "../core.js";
+import { median, withFee, plan, availability, commonDays, dateRange, isBlocked, heads, headCount, MAX_EXTRA } from "../core.js";
 
 const menu = [
   { id: "F-a", floor: "all", kind: "food", cat: "x", name: "A", price: 350 },
@@ -52,6 +52,30 @@ test("everyone counts on both floors regardless of floor choice; nobody -> null"
   assert.equal(plan("1", [P("b")], menu, {}).n, 1); // a 2F-only person still shapes the 1F plan
   assert.equal(plan("1", [], menu, {}), null);
   assert.equal(plan("2", [], menu, {}), null);
+});
+
+test("heads: 1 + extra, clamped to 1..MAX_EXTRA+1, junk -> 1", () => {
+  assert.equal(heads({}), 1);
+  assert.equal(heads({ extra: 3 }), 4);
+  assert.equal(heads({ extra: -2 }), 1);
+  assert.equal(heads({ extra: 99 }), MAX_EXTRA + 1);
+  assert.equal(heads({ extra: "x" }), 1);
+  assert.equal(headCount([P("a", { extra: 2 }), P("b")]), 4);
+});
+
+test("companions count as heads in plan: n, early, dish votes", () => {
+  const ppl = [P("a", { extra: 2, early: true, dishes: ["F-b"] }), P("b", { dishes: ["F-a"] })];
+  const r = plan("2", ppl, menu, { hours: 3 });
+  assert.equal(r.n, 4);
+  assert.equal(r.earlyCount, 3);
+  assert.equal(r.picked[0].id, "F-b"); // 3 heads vs 1
+});
+
+test("companions weight the budget median", () => {
+  const ppl = [P("a", { budget: 1000, extra: 2 }), P("b", { budget: 9000 })];
+  const r = plan("2", ppl, menu, { hours: 3 });
+  assert.equal(r.n, 4);
+  assert.equal(r.cap, 1000); // sorted [1000,1000,1000,9000] -> median 1000
 });
 
 test("availability: weekday and date rules combine", () => {

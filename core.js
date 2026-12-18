@@ -33,7 +33,13 @@ export function dateRange(start, days) {
   );
 }
 
-// Person shape: { nick, floor: "1"|"2"|"any"|null, budget: number|null,
+// A person may bring companions (p.extra). Companions share that person's slots, budget, floor,
+// early-bird answer and menu, so everything is counted by heads = 1 + extra (base is always 1).
+export const MAX_EXTRA = 9;
+export const heads = (p) => 1 + Math.min(MAX_EXTRA, Math.max(0, Math.floor(+p.extra) || 0));
+export const headCount = (people) => people.reduce((s, p) => s + heads(p), 0);
+
+// Person shape: { nick, extra: 0..9, askCosplay: bool, floor: "1"|"2"|"any"|null, budget: number|null,
 //   dishes: [id], offDates: {date: [slotId]}, offWeek: {weekday: [slotId]} }
 export function isBlocked(p, date, slot) {
   return !!(p.offDates?.[date]?.includes(slot) || p.offWeek?.[weekdayOf(date)]?.includes(slot));
@@ -70,10 +76,13 @@ export function nearMisses(rows, limit = 5) {
 // "preferred date" heart = +1 (score = people - blocked + hearts). Ties: fewer blocked, then earliest.
 export function topSlots(rows, people, limit = 5) {
   const hearts = {};
-  people.forEach((p) => (p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + 1)));
+  const weight = Object.fromEntries(people.map((p) => [p.nick, heads(p)]));
+  people.forEach((p) => (p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + heads(p))));
+  const total = headCount(people);
+  const lost = (names) => names.reduce((s, nick) => s + (weight[nick] || 1), 0);
   return rows
     .flatMap((r) =>
-      r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, hearts: hearts[r.date] || 0, score: people.length - s.blocked.length + (hearts[r.date] || 0) })),
+      r.slots.map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, hearts: hearts[r.date] || 0, score: total - lost(s.blocked) + (hearts[r.date] || 0) })),
     )
     .sort((a, b) => b.score - a.score || a.blocked.length - b.blocked.length || a.date.localeCompare(b.date) || a.slot.localeCompare(b.slot))
     .slice(0, limit);
@@ -126,11 +135,12 @@ export function topCombos(items, fits, limit = 3) {
 // cfg: { hours, early, hostess } — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
 export function plan(floor, people, menu, cfg) {
   const voters = people; // everyone counts on both floors
-  const n = voters.length;
-  if (!n) return null;
-  const cap = median(voters.map((p) => p.budget).filter((b) => b > 0));
+  const n = headCount(voters);
+  if (!voters.length) return null;
+  // Each head carries its person's budget, so a group of 3 weighs 3 in the median.
+  const cap = median(voters.flatMap((p) => Array(heads(p)).fill(p.budget)).filter((b) => b > 0));
   const early = !!cfg.early; // food half price before 20:00 on both floors (社群.txt)
-  const earlyCount = voters.filter((p) => p.early).length;
+  const earlyCount = voters.reduce((s, p) => s + (p.early ? heads(p) : 0), 0);
   // Only 2F's official text limits the room fee to 1 hour before 20:00; 1F keeps its hours (ASSUMPTION).
   // Billed hours = the shortest "longest I can stay" anyone entered (default 3 = the cap).
   const stay = Math.min(CAP_HOURS, ...voters.map((p) => Math.min(Math.max(+p.hours || CAP_HOURS, 1), CAP_HOURS)));
@@ -143,7 +153,7 @@ export function plan(floor, people, menu, cfg) {
   const creditable = floor === "2"; // 2F head fee offsets food and drink; 1F does not
 
   const votes = {};
-  voters.forEach((p) => (p.dishes || []).forEach((id) => (votes[id] = (votes[id] || 0) + 1)));
+  voters.forEach((p) => (p.dishes || []).forEach((id) => (votes[id] = (votes[id] || 0) + heads(p))));
   const priced = menu
     .filter((m) => m.floor === floor || m.floor === "all") // food is shared, drinks are per floor
     .map((m) => ({ ...m, votes: votes[m.id] || 0, line: withFee(m.price * (early && m.kind === "food" ? 0.5 : 1)) }));

@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, rankPlans } from "./core.js";import { createStore, CONFIG_NICK } from "./store.js";
+import { heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, rankPlans } from "./core.js";import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -10,7 +10,7 @@ const FLOORS = [["1", "1F 舞廳"], ["2", "2F KTV"], ["any", "都可以"]];
 const room = location.hash.slice(1) || "group-dinner";
 const store = createStore(room);
 
-const me = { nick: "", floor: null, budget: null, early: false, hours: CAP_HOURS, dishes: [], offDates: {}, offWeek: {}, prefDates: [] };
+const me = { nick: "", extra: 0, askCosplay: false, floor: null, budget: null, early: false, hours: CAP_HOURS, dishes: [], offDates: {}, offWeek: {}, prefDates: [] };
 let cfg = { early: false, hostess: 0 };
 let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
@@ -51,6 +51,14 @@ function renderOffDate() {
     return `<button type="button" class="chip day" data-pref="${d}" aria-pressed="${!!me.prefDates?.includes(d)}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
   }).join("");
   $("offSlots").innerHTML = selDate ? SLOTS.map((s) => `<button type="button" class="chip on-off" data-slot="${s.id}" aria-pressed="${!!me.offDates[selDate]?.includes(s.id)}" aria-label="${esc(s.label)} 不行">${esc(s.label)} ✕</button>`).join("") : "";
+}
+
+// Party size stepper (base 1 = just me) and the optional "ask about cosplay for me" toggle.
+function renderParty() {
+  const n = heads(me);
+  $("partyPick").innerHTML =
+    `<span class="note">同行共幾人（含自己）</span><button type="button" class="chip" data-party="-1" aria-label="減少人數" ${n <= 1 ? "disabled" : ""}>−</button><b class="party-n">${n}</b><button type="button" class="chip" data-party="1" aria-label="增加人數" ${n >= MAX_EXTRA + 1 ? "disabled" : ""}>＋</button>`;
+  $("cosplayPick").innerHTML = chip("請代為詢問能否角色扮演", !!me.askCosplay).replace("<button", '<button data-cosplay="1"');
 }
 
 function renderFloor() {
@@ -117,20 +125,22 @@ function renderResults() {
   const budgets = named.map((p) => p.budget).filter((b) => b > 0);
   const med = median(budgets);
   const votes = { 1: 0, 2: 0, any: 0 };
-  named.forEach((p) => p.floor && votes[p.floor]++);
+  named.forEach((p) => p.floor && (votes[p.floor] += heads(p)));
+  const total = headCount(named);
+  const askN = named.filter((p) => p.askCosplay).length;
   const lead = votes[1] === votes[2] ? "平手" : votes[1] > votes[2] ? "1F 舞廳" : "2F KTV";
 
   $("summary").textContent = named.length
-    ? `${named.length} 人填寫・共同可行 ${days.length} 天・人均中位數 ${med ?? "—"}・樓層領先：${named.some((p) => p.floor) ? lead : "—"}`
+    ? `${total} 人填寫・共同可行 ${days.length} 天・人均中位數 ${med ?? "—"}・樓層領先：${named.some((p) => p.floor) ? lead : "—"}`
     : "尚無人填寫，你是第一位！";
 
   const top5 = named.length
     ? topSlots(rows, named, 5).map((x, i) => `<li>${i + 1}. ${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${esc(slotLabel(x.slot))}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `不行：${x.blocked.map(esc).join("、")}` : '<span class="tag ok">全員可</span>'}</li>`).join("")
     : "";
   const ranked = rankPlans(named, MENU, cfg);
-  const earlyN = named.filter((p) => p.early).length;
+  const earlyN = named.reduce((s, p) => s + (p.early ? heads(p) : 0), 0);
   const dishVotes = {};
-  named.forEach((p) => (p.dishes || []).forEach((id) => (dishVotes[id] = (dishVotes[id] || 0) + 1)));
+  named.forEach((p) => (p.dishes || []).forEach((id) => (dishVotes[id] = (dishVotes[id] || 0) + heads(p))));
   const topDishes = MENU.filter((m) => dishVotes[m.id]).sort((a, b) => dishVotes[b.id] - dishVotes[a.id] || a.id.localeCompare(b.id)).slice(0, 3);
   const cmpLine = (f) => {
     const e = plan(f, named, MENU, { ...cfg, early: true });
@@ -144,23 +154,23 @@ function renderResults() {
     : "";
 
   const tally = {};
-  named.forEach((p) => (p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + 1)));
+  named.forEach((p) => (p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
   const prefList = Object.entries(tally).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
   const pref = prefList.length
     ? `<h3>最期望的日期</h3><p>${prefList.map(([d, c]) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）♡ ${c}`).map(esc).join("・")}</p>`
     : "";
 
   $("results").innerHTML = `
-    <h3>參與者（${named.length}）</h3>
-    <div class="chips">${named.length ? named.map((p) => `<span class="tag who">${esc(p.nick)}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
+    <h3>參與者（${total}）</h3>
+    <div class="chips">${named.length ? named.map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>
-    <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受 20:00 前入場 <b>${earlyN}／${named.length}</b></span></div>
+    <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受 20:00 前入場 <b>${earlyN}／${total}</b></span>${askN ? `<span class="tag">請代問角色扮演 <b>${askN}</b></span>` : ""}</div>
     <h3>前五組日期與時段</h3>
     ${top5 ? `<ul>${top5}</ul>` : '<p class="empty">尚無資料</p>'}
     ${pref}
     <h3>最多人選的餐點／酒水</h3>
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
-    <h3>方案（1F、2F 全列，依全體 ${named.length} 人計算）</h3>
+    <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
     <div class="chips">
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
       ${chip("比較 20:00 前後入場", showCmp).replace("<button", '<button data-cmp="1"')}    </div>
@@ -168,7 +178,7 @@ function renderResults() {
     ${ranked.length ? ranked.map(planCard).join("") : '<p class="empty">尚無人填寫</p>'}
     <p class="note">價格以現場為準。</p>`;
 
-  const count = (id) => named.filter((p) => p.dishes?.includes(id)).length;
+  const count = (id) => named.reduce((s, p) => s + (p.dishes?.includes(id) ? heads(p) : 0), 0);
   const top = Math.max(1, ...MENU.map((m) => count(m.id)));
   for (const m of MENU) {
     const v = count(m.id);
@@ -249,7 +259,13 @@ document.addEventListener("click", (e) => {
     return saveCfg();
   }
   if (locked()) return;
-  if (b.dataset.early) {
+  if (b.dataset.party) {
+    me.extra = Math.min(MAX_EXTRA, Math.max(0, heads(me) - 1 + +b.dataset.party));
+    renderParty();
+  } else if (b.dataset.cosplay) {
+    me.askCosplay = !me.askCosplay;
+    renderParty();
+  } else if (b.dataset.early) {
     me.early = !me.early;
     renderEarly();
     renderMenu();
@@ -304,7 +320,7 @@ $("submit").addEventListener("click", submit);
   $("nick").value = me.nick;
   $("budget").value = me.budget ?? "";
   applyLock();
-  renderWeek(); renderOffDate(); renderFloor(); renderEarly(); renderStay(); renderMenu();
+  renderParty(); renderWeek(); renderOffDate(); renderFloor(); renderEarly(); renderStay(); renderMenu();
   await poll();
   timer = setInterval(() => { if (!document.hidden) poll(); }, 3000);
 })();
