@@ -115,7 +115,7 @@ function renderResults() {
     ${common ? `<ul>${common}</ul>` : near || '<p class="empty">尚無資料</p>'}
     <h3>建議方案</h3>
     <div class="chips">
-      ${chip("2F 早鳥（20:00 前）", cfg.early).replace("<button", '<button data-cfg="early"')}
+      ${chip("2F 早鳥（20:00 前入場，餐點半價；建議 19:30 前）", cfg.early).replace("<button", '<button data-cfg="early"')}
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
       <label>2F 包廂小時 <input id="hours" type="number" min="1" max="${CAP_HOURS}" value="${cfg.hours}" style="width:4rem"></label>
     </div>
