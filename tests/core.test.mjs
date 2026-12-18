@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { median, withFee, plan, availability, commonDays, dateRange, isBlocked, heads, headCount, MAX_EXTRA } from "../core.js";
+import { median, withFee, plan, availability, commonDays, dateRange, isBlocked, heads, headCount, MAX_EXTRA, topPlans, planTotal } from "../core.js";
 
 const menu = [
   { id: "F-a", floor: "all", kind: "food", cat: "x", name: "A", price: 350 },
@@ -76,6 +76,37 @@ test("companions weight the budget median", () => {
   const r = plan("2", ppl, menu, { hours: 3 });
   assert.equal(r.n, 4);
   assert.equal(r.cap, 1000); // sorted [1000,1000,1000,9000] -> median 1000
+});
+
+test("topPlans: <=5, sorted by score, totals follow planTotal", () => {
+  const ppl = [P("a", { early: true, budget: 3000, dishes: ["F-a", "F-b", "2-c"] }), P("b", { early: true, budget: 3200, dishes: ["F-a", "1-d"] })];
+  const t = topPlans(ppl, menu, { hours: 3 });
+  assert.ok(t.length > 0 && t.length <= 5);
+  for (let i = 1; i < t.length; i++) assert.ok(t[i - 1].score >= t[i].score);
+  for (const p of t) {
+    const r = plan(p.floor, ppl, menu, { hours: 3, early: p.early });
+    assert.equal(p.total, planTotal(r, p.sum));
+    assert.equal(p.fixed, r.room + r.hostess + r.head);
+    assert.equal(p.foodSum + p.drinkSum, p.sum); // food and drinks both counted in every plan
+    assert.ok(p.perPerson * p.n >= p.total);
+  }
+});
+
+test("topPlans: status classes, none without budget, early skipped without acceptors", () => {
+  const rich = topPlans([P("a", { early: true, budget: 99999, dishes: ["F-a"] })], menu, { hours: 3 });
+  assert.ok(rich.every((p) => p.status === "ok"));
+  const poor = topPlans([P("a", { early: true, budget: 100, dishes: ["F-a"] })], menu, { hours: 3 });
+  assert.ok(poor.every((p) => p.status === "over" && p.over > 0));
+  const nobudget = topPlans([P("a", { early: true, budget: 0, dishes: ["F-a"] })], menu, { hours: 3 });
+  assert.ok(nobudget.every((p) => p.status === "none"));
+  const late = topPlans([P("a", { early: false, budget: 5000, dishes: ["F-a"] })], menu, { hours: 3 });
+  assert.ok(late.every((p) => !p.early));
+});
+
+test("topPlans: nobody -> []; no dish votes -> fixed fees only", () => {
+  assert.deepEqual(topPlans([], menu, {}), []);
+  const t = topPlans([P("a", { budget: 5000 })], menu, { hours: 3 });
+  assert.ok(t.length > 0 && t.every((p) => p.items.length === 0 && p.sum === 0));
 });
 
 test("availability: weekday and date rules combine", () => {

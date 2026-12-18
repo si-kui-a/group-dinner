@@ -132,6 +132,64 @@ export function topCombos(items, fits, limit = 3) {
     .map((s) => ({ items: s.ids.map((id) => byId[id]), votes: s.votes, sum: s.sum }));
 }
 
+// Grand total for a plan whose items cost `sum`: 2F head fee offsets food and drink (never below the head fee), 1F adds it.
+export const planTotal = (r, sum) => r.room + r.hostess + (r.creditable ? Math.max(r.head, sum) : r.head + sum);
+
+export const RANGE_PCT = 0.15; // budget range = median ± 15%
+
+// Top-N dish/drink combinations across both floors x before/after 20:00 (hostess as in cfg).
+// Each candidate is scored by budget fit (dominant) plus how many votes its items carry.
+// With no budget entered there is no range: status "none", ordered by votes then price.
+export function topPlans(people, menu, cfg, limit = 5) {
+  const out = [];
+  for (const floor of ["2", "1"]) {
+    for (const early of [false, true]) {
+      const r = plan(floor, people, menu, { ...cfg, early });
+      if (!r || (early && r.earlyCount === 0)) continue;
+      const byVotes = (a, b) => b.votes - a.votes || a.line - b.line || a.id.localeCompare(b.id);
+      const foods = r.voted.filter((m) => m.kind === "food").sort(byVotes);
+      const drinks = r.voted.filter((m) => m.kind !== "food").sort(byVotes);
+      const all = [...r.voted].sort(byVotes);
+      // 抵扣最佳化: cheapest per vote first until the 2F head fee credit is used up (1F has no credit -> same as 精簡版).
+      const credit = [...r.voted].sort((a, b) => a.line / a.votes - b.line / b.votes || a.id.localeCompare(b.id));
+      const upTo = (list, cap) => { const o = []; let s = 0; for (const m of list) { if (s >= cap) break; o.push(m); s += m.line; } return o; };
+      const sets = [
+        ["熱門全配", all],
+        ["熱門餐點為主", [...foods, ...drinks.slice(0, 2)]],
+        ["酒水為主", [...drinks, ...foods.slice(0, 2)]],
+        ["抵扣最佳化", r.creditable ? upTo(credit, r.head) : credit.slice(0, 3)],
+        ["精簡版", all.slice(0, 3)],
+        ...r.combos.map((c, i) => [`預算內高票 ${i + 1}`, c.items]),
+      ];
+      if (!r.voted.length) sets.push(["僅固定費用", []]);
+      const seen = new Set();
+      const voteSum = r.voted.reduce((s, m) => s + m.votes, 0);
+      for (const [label, items] of sets) {
+        const key = items.map((m) => m.id).sort().join();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const sum = items.reduce((s, m) => s + m.line, 0);
+        const total = planTotal(r, sum);
+        const hits = items.reduce((s, m) => s + m.votes, 0);
+        const budget = r.cap == null ? null : r.cap * r.n;
+        const lo = budget == null ? null : Math.round(budget * (1 - RANGE_PCT));
+        const hi = budget == null ? null : Math.round(budget * (1 + RANGE_PCT));
+        const status = budget == null ? "none" : total <= hi ? "ok" : total <= Math.round(budget * (1 + 2 * RANGE_PCT)) ? "near" : "over";
+        const over = hi == null ? 0 : Math.max(0, total - hi);
+        const fit = budget == null ? 0 : Math.max(0, 1 - Math.abs(total - budget) / budget);
+        out.push({
+          label, floor, early, n: r.n, items, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
+          drinkSum: items.filter((m) => m.kind !== "food").reduce((s, m) => s + m.line, 0), total, perPerson: Math.ceil(total / r.n), hits, status, lo, hi, over,
+          overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, credit: r.creditable ? Math.min(r.head, sum) : 0,
+          score: (status === "ok" ? 2 : 0) + fit + hits / Math.max(1, voteSum),
+        });
+      }
+    }
+  }
+  out.sort((a, b) => b.score - a.score || a.total - b.total || a.label.localeCompare(b.label));
+  return out.slice(0, limit);
+}
+
 // cfg: { hours, early, hostess } — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
 export function plan(floor, people, menu, cfg) {
   const voters = people; // everyone counts on both floors
@@ -157,8 +215,7 @@ export function plan(floor, people, menu, cfg) {
   const priced = menu
     .filter((m) => m.floor === floor || m.floor === "all") // food is shared, drinks are per floor
     .map((m) => ({ ...m, votes: votes[m.id] || 0, line: withFee(m.price * (early && m.kind === "food" ? 0.5 : 1)) }));
-  const spend = (sum) => (creditable ? Math.max(head, sum) : head + sum);
-  const total = (sum) => room + hostess + spend(sum);
+  const total = (sum) => planTotal({ room, hostess, head, creditable }, sum);
 
   const budget = cap == null ? null : cap * n;
   const voted = priced.filter((m) => m.votes > 0);
@@ -175,7 +232,7 @@ export function plan(floor, people, menu, cfg) {
   const credit = creditable ? Math.min(head, sum) : 0;
   return {
     floor, n, cap, hours, early, earlyCount, room, roomName: roomName(floor, n), head, hostess, creditable, credit,
-    picked, skipped, combos, itemsSum: sum, total: grand,
+    picked, skipped, combos, voted, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
     fixedOnly: total(0), // cost with no food at all
     overBudget: budget != null && total(0) > budget,
