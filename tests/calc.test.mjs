@@ -77,11 +77,11 @@ test("2F: food below the head fee is free (head fee is the floor)", () => {
 test("1F, 2 people: head fee is added on top, budget uses the median", () => {
   // budgets 1000 & 3000 -> median 2000 -> cap total 4000
   // no room fee; head 400 -> 440; D 600 -> 660
-  // total = 440 + 660 = 1100 <= 4000 -> picked; per person 550
+  // mandatory 1F hostess 286; total = 440 + 286 + 660 = 1386 <= 4000 -> picked; per person 693
   const ppl = [P("a", { floor: "1", budget: 1000, dishes: ["1-d"] }), P("b", { floor: "1", budget: 3000 })];
   const r = plan("1", ppl, menu, {});
   assert.equal(r.cap, 2000);
-  assert.deepEqual([r.room, r.head, r.itemsSum, r.total, r.perPerson], [0, 440, 660, 1100, 550]);
+  assert.deepEqual([r.room, r.head, r.itemsSum, r.total, r.perPerson], [0, 440, 660, 1386, 693]);
   assert.equal(r.creditable, false);
   assert.equal(r.credit, 0);
 });
@@ -128,11 +128,11 @@ test("over budget: nothing picked, flagged", () => {
 });
 
 test("exactly at budget is allowed; one dollar less is not", () => {
-  // 1 person on 1F: head 220, D = 660 -> 880
-  const at = plan("1", [P("a", { floor: "1", budget: 880, dishes: ["1-d"] })], menu, {});
-  assert.equal(at.total, 880);
+  // 1 person on 1F: head 220 + mandatory hostess 286 + D 660 -> 1166
+  const at = plan("1", [P("a", { floor: "1", budget: 1166, dishes: ["1-d"] })], menu, {});
+  assert.equal(at.total, 1166);
   assert.equal(at.picked.length, 1);
-  const under = plan("1", [P("a", { floor: "1", budget: 879, dishes: ["1-d"] })], menu, {});
+  const under = plan("1", [P("a", { floor: "1", budget: 1165, dishes: ["1-d"] })], menu, {});
   assert.equal(under.picked.length, 0);
 });
 

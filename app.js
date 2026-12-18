@@ -7,12 +7,11 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const slotLabel = (id) => SLOTS.find((s) => s.id === id).label;
 const FLOORS = [["1", "1F 舞廳"], ["2", "2F KTV"], ["any", "都可以"]];
 
-// Room id lives in the URL hash so the link itself is the shared secret.
-if (!location.hash.slice(1)) location.hash = Math.random().toString(36).slice(2, 12);
-const room = location.hash.slice(1);
+// No hash = the shared default room, so reopening the bare URL shows everyone's results; a hash opens a separate room.
+const room = location.hash.slice(1) || "group-dinner";
 const store = createStore(room);
 
-const me = { nick: "", floor: null, budget: null, dishes: [], offDates: {}, offWeek: {} };
+const me = { nick: "", floor: null, budget: null, dishes: [], offDates: {}, offWeek: {}, prefDates: [] };
 let cfg = { hours: 3, early: false, hostess: 0 };
 let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
@@ -44,6 +43,10 @@ function renderOffDate() {
     return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
   }).join("");
   $("hiddenNote").textContent = shown.length < dates.length ? `已有人不行的 ${dates.length - shown.length} 天已自動隱藏，不必再填。` : "";
+  $("prefGrid").innerHTML = dates.filter((d) => open.has(d)).map((d) => {
+    const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
+    return `<button type="button" class="chip day" data-pref="${d}" aria-pressed="${!!me.prefDates?.includes(d)}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
+  }).join("");
   $("offSlots").innerHTML = selDate ? SLOTS.map((s) => `<button type="button" class="chip on-off" data-slot="${s.id}" aria-pressed="${!!me.offDates[selDate]?.includes(s.id)}" aria-label="${esc(s.label)} 不行">${esc(s.label)} ✕</button>`).join("") : "";
 }
 
@@ -106,6 +109,13 @@ function renderResults() {
     ? `<p class="warn">目前沒有所有人都可以的時段。最接近的：</p><ul>${nearMisses(rows).map((x) => `<li>${esc(x.date)} ${esc(slotLabel(x.slot))}，不行：${x.blocked.map(esc).join("、")}</li>`).join("")}</ul>`
     : "";
 
+  const tally = {};
+  named.forEach((p) => (p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + 1)));
+  const prefList = Object.entries(tally).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+  const pref = prefList.length
+    ? `<h3>最期望的日期</h3><p>${prefList.map(([d, c]) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）♡ ${c}`).map(esc).join("・")}</p>`
+    : "";
+
   $("results").innerHTML = `
     <h3>參與者（${named.length}）</h3>
     <p>${named.length ? named.map((p) => esc(p.nick)).join("、") : '<span class="empty">尚無資料</span>'}</p>
@@ -113,6 +123,7 @@ function renderResults() {
     <p>1F 舞廳 ${votes[1]}・2F KTV ${votes[2]}・都可以 ${votes.any}</p>
     <h3>大家共同可以的時段${days.length > 21 ? "（前 21 天）" : ""}</h3>
     ${common ? `<ul>${common}</ul>` : near || '<p class="empty">尚無資料</p>'}
+    ${pref}
     <h3>建議方案</h3>
     <div class="chips">
       ${chip("2F 早鳥（20:00 前入場，餐點半價；建議 19:30 前）", cfg.early).replace("<button", '<button data-cfg="early"')}
@@ -176,6 +187,9 @@ document.addEventListener("click", (e) => {
     const d = b.dataset.wd;
     me.offWeek[d] = toggle(me.offWeek[d] || [], b.dataset.slot);
     renderWeek();
+  } else if (b.dataset.pref) {
+    me.prefDates = toggle(me.prefDates || [], b.dataset.pref);
+    renderOffDate();
   } else if (b.dataset.pick) {
     selDate = selDate === b.dataset.pick ? "" : b.dataset.pick;
     return renderOffDate();
