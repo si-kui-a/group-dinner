@@ -40,7 +40,7 @@
 
   <section id="when">
     <h2><span class="cute-num">2</span>哪些時間「不行」</h2>
-    <p class="note">只標不行的，沒標就是可以。日期範圍 1/2–1/22，最晚到 23:00。</p>
+    <p class="note">只標不行的，沒標就是可以。1/2–1/22，最晚 23:00。</p>
     <h3>固定每週</h3>
     <div id="weekGrid" class="grid"></div>
     <h3>指定日期（點日期，再選時段）</h3>
@@ -48,7 +48,7 @@
     <div id="offSlots" class="chips"></div>
     <p id="hiddenNote" class="note"></p>
     <details><summary><b>最期望的日期（可選）</b></summary>
-      <p class="note">不填也可以；挑中的日期會在結果裡統計票數。</p>
+      <p class="note">不填也可以；選中的日期會計入結果。</p>
       <div id="prefGrid" class="dates"></div>
     </details>
   </section>
@@ -59,22 +59,22 @@
     <label>可接受的人均上限（元，含一成服務費）
       <input id="budget" type="number" min="0" step="50" inputmode="numeric" placeholder="例如 1500">
     </label>
-    <p class="note">兩層都收座位／包廂費（依全體人數自動換大小與價格）、人頭費；1F 是大舞廳開放座位（無包廂），另須點公關。</p>
+    <p class="note">座位／包廂費依全體人數自動換大小；1F 是開放座位（無包廂），另須點公關。</p>
     <div id="earlyPick" class="chips"></div>
-    <p class="note">勾選後下方餐點改顯示半價（酒水全價），並計入「接受 20:00 前入場」人數；結果裡兩層的早鳥方案只有在有人勾選時才會列出。</p>
-    <label>最多可以待幾小時（全體取最短，用來計算座位／包廂費）</label>
+    <p class="note">勾選後餐點改顯示半價（酒水全價）並計入接受人數；有人勾選才會列出早鳥方案。</p>
+    <label>最多可待幾小時（全體取最短）</label>
     <div id="stayPick" class="chips"></div>
   </section>
 
   <section>
     <h2><span class="cute-num">4</span>想吃／想喝</h2>
-    <p class="note">價格已含一成服務費；底色越深、人數越多。餐點兩層共用，酒水依樓層分開。</p>
+    <p class="note">價格含一成服務費；底色越深票越多。餐點兩層共用，酒水依樓層分開。</p>
     <div id="menu"></div>
   </section>
 
   <section>
     <h2><span class="cute-num">5</span>送出</h2>
-    <p class="note">下方「結果」會隨你的點選即時重算，但只是預覽；按送出才會存進資料庫，送出後不能再修改。</p>
+    <p class="note">下方結果隨點選即時重算，僅為預覽；按送出才存入，送出後不能改。</p>
     <button type="button" id="submit" class="chip">送出最終選擇</button>
     <p id="submitNote" class="note" aria-live="polite"></p>
   </section>
