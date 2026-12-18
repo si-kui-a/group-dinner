@@ -35,18 +35,17 @@ function renderWeek() {
   $("weekGrid").innerHTML = head + rows;
 }
 
-// A date anyone else has blocked is hidden; my own blocks stay visible so I can undo them.
+// Every date stays selectable; dates someone else has blocked are only dimmed.
 function renderOffDate() {
   const others = people.filter((p) => p.nick && p.nick !== me.nick.trim());
   const open = new Set(openDates(others, dates));
   const mine = (d) => (me.offDates[d]?.length || 0) > 0;
-  const shown = dates.filter((d) => open.has(d) || mine(d));
-  if (selDate && !shown.includes(selDate)) selDate = "";
-  $("dateGrid").innerHTML = shown.map((d) => {
+  $("dateGrid").innerHTML = dates.map((d) => {
     const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
-    return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
+    const blocked = !open.has(d);
+    return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}"${blocked ? ' style="opacity:.55" title="已有人不行"' : ""}>${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
   }).join("");
-  $("hiddenNote").textContent = shown.length < dates.length ? `已有人不行的 ${dates.length - shown.length} 天已自動隱藏，不必再填。` : "";
+  $("hiddenNote").textContent = "";
   $("prefGrid").innerHTML = dates.filter((d) => open.has(d)).map((d) => {
     const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
     return `<button type="button" class="chip day" data-pref="${d}" aria-pressed="${!!me.prefDates?.includes(d)}">${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
