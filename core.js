@@ -241,7 +241,7 @@ export function plan(floor, people, menu, cfg) {
   // 1F requires ordering a hostess; the default minimum is 6 units (= 1 hour, 1560) until the venue confirms the real minimum. cfg.hostess adds on top.
   const units = floor === "1" ? HOSTESS_MIN_1F + (cfg.hostess || 0) : cfg.hostess || 0;
   const hostess = withFee(HOSTESS_UNIT[floor] * units);
-  const creditable = floor === "2"; // 2F head fee offsets food and drink; 1F does not
+  const creditable = true; // head fee offsets food and drink on both floors (dance hall confirmed 1F too)
 
   const votes = {};
   voters.forEach((p) => (p.dishes || []).forEach((id) => (votes[id] = (votes[id] || 0) + heads(p))));
