@@ -510,3 +510,24 @@ test("topPlans exposes the fixed-fee breakdown that sums to fixed", () => {
   assert.equal(typeof p.hours, "number");
   assert.equal(typeof p.hostessUnits, "number");
 });
+
+test("service fee is itemised: raw rows + fee - credit == total, on every plan", () => {
+  const people = [
+    { nick: "A", budget: 800, dishes: ["F-0001", "2-0805", "1-0132"], early: true, extra: 0 },
+    { nick: "B", budget: 900, dishes: ["A-0132"], early: true, extra: 1 },
+  ];
+  for (const floor of ["1", "2"]) for (const early of [false, true]) {
+    const r = plan(floor, people, MENU, { early, hostess: 1 });
+    const raw = r.roomRaw + r.headRaw + r.hostessRaw + r.foodRaw + r.drinkRaw;
+    assert.equal(raw + r.fee - r.credit, r.total, `${floor}/${early}`);
+  }
+  for (const p of topPlans(people, MENU, { hostess: 1 }, 20)) {
+    assert.equal(p.roomRaw + p.headRaw + p.hostessRaw + p.foodRaw + p.drinkRaw + p.fee - p.credit, p.total, p.label);
+  }
+});
+
+test("old per-floor drink votes still count on the merged shared drink, once per person", () => {
+  const P = (nick, dishes) => ({ nick, budget: 900, dishes, early: false, extra: 0 });
+  const r = plan("2", [P("a", ["1-0132", "2-0132"]), P("b", ["1-0132"])], MENU, {});
+  assert.equal(r.voted.find((m) => m.id === "A-0132").votes, 2);
+});

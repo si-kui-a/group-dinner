@@ -169,6 +169,17 @@ export function topCombos(items, fits, limit = 3) {
 // Grand total for a plan whose items cost `sum`: 2F head fee offsets food and drink (never below the head fee), 1F adds it.
 export const planTotal = (r, sum) => r.room + r.hostess + (r.creditable ? Math.max(r.head, sum) : r.head + sum);
 
+// Pre-fee amounts for display: the 10% service fee is shown as its own row, so
+// raw rows + fee - credit == total. The fee is the exact residual (rounding included).
+export const rawLine = (m, early) => Math.round(m.price * (early && m.kind === "food" ? 0.5 : 1));
+export function feeRows(r, items) {
+  const foodRaw = items.filter((m) => m.kind === "food").reduce((s, m) => s + rawLine(m, r.early), 0);
+  const drinkRaw = items.filter((m) => m.kind !== "food").reduce((s, m) => s + rawLine(m, r.early), 0);
+  const line = items.reduce((s, m) => s + m.line, 0);
+  const raw = r.roomRaw + r.headRaw + r.hostessRaw + foodRaw + drinkRaw;
+  return { foodRaw, drinkRaw, fee: r.room + r.head + r.hostess + line - raw };
+}
+
 export const RANGE_PCT = 0.15; // budget range = median ± 15%
 
 // Top-N dish/drink combinations across both floors x before/after 20:00 (hostess as in cfg).
@@ -212,6 +223,7 @@ export function topPlans(people, menu, cfg, limit = 5) {
         const over = hi == null ? 0 : Math.max(0, total - hi);
         const fit = budget == null ? 0 : Math.max(0, 1 - Math.abs(total - budget) / budget);
         out.push({
+          ...feeRows(r, items), roomRaw: r.roomRaw, headRaw: r.headRaw, hostessRaw: r.hostessRaw,
           label, floor, early, n: r.n, items, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
           drinkSum: items.filter((m) => m.kind !== "food").reduce((s, m) => s + m.line, 0), total, perPerson: Math.ceil(total / r.n), hits, status, lo, hi, over,
           overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, room: r.room, head: r.head, hostess: r.hostess, hours: r.hours, hostessUnits: r.hostessUnits, credit: r.creditable ? Math.min(r.head, sum) : 0,
@@ -236,15 +248,21 @@ export function plan(floor, people, menu, cfg) {
   // Only 2F's official text limits the room fee to 1 hour before 20:00; 1F keeps its hours (ASSUMPTION).
   // Billed hours = the median "longest I can stay" (see stayHours).
   const hours = early && floor === "2" ? 1 : stayHours(voters);
-  const room = withFee(roomFee(floor, n) * hours);
-  const head = withFee(200 * n);
+  const roomRaw = roomFee(floor, n) * hours;
+  const room = withFee(roomRaw);
+  const headRaw = 200 * n;
+  const head = withFee(headRaw);
   // 1F requires ordering a hostess; the default minimum is 6 units (= 1 hour, 1560) until the venue confirms the real minimum. cfg.hostess adds on top.
   const units = floor === "1" ? HOSTESS_MIN_1F + (cfg.hostess || 0) : cfg.hostess || 0;
-  const hostess = withFee(HOSTESS_UNIT[floor] * units);
+  const hostessRaw = HOSTESS_UNIT[floor] * units;
+  const hostess = withFee(hostessRaw);
   const creditable = true; // head fee offsets food and drink on both floors (dance hall confirmed 1F too)
 
   const votes = {};
-  voters.forEach((p) => (p.dishes || []).forEach((id) => (votes[id] = (votes[id] || 0) + heads(p))));
+  // Votes saved before drinks were merged use "1-xxxx"/"2-xxxx"; map them to the shared "A-xxxx" row (once per person).
+  const alias = {};
+  menu.forEach((m) => { if (m.id.startsWith("A-")) { alias["1-" + m.id.slice(2)] = m.id; alias["2-" + m.id.slice(2)] = m.id; } });
+  voters.forEach((p) => new Set((p.dishes || []).map((id) => alias[id] || id)).forEach((id) => (votes[id] = (votes[id] || 0) + heads(p))));
   const priced = menu
     .filter((m) => m.floor === floor || m.floor === "all") // food is shared, drinks are per floor
     .map((m) => ({ ...m, votes: votes[m.id] || 0, line: withFee(m.price * (early && m.kind === "food" ? 0.5 : 1)) }));
@@ -263,7 +281,10 @@ export function plan(floor, people, menu, cfg) {
   const grand = total(sum);
   // Shown as a minus line so room + head + hostess + items - credit == total on screen.
   const credit = creditable ? Math.min(head, sum) : 0;
+  const raws = { early, room, head, hostess, roomRaw, headRaw, hostessRaw };
   return {
+    ...feeRows(raws, picked),
+    roomRaw, headRaw, hostessRaw,
     floor, n, cap, hours, early, earlyCount, room, roomRate: roomFee(floor, n), hostessUnits: units, roomName: roomName(floor, n), head, hostess, creditable, credit,
     picked, skipped, combos, voted, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
