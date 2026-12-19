@@ -82,7 +82,9 @@ export const commonDays = (rows) =>
 export function topSlots(rows, people, limit = 5, beforeHour = Infinity) {
   const hearts = {};
   const weight = Object.fromEntries(people.map((p) => [p.nick, heads(p)]));
-  people.forEach((p) => (p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + heads(p))));
+  // One heart per person per date: stored answers come from other browsers and may repeat a date,
+  // which would push a day's hearts past the head count and beat attendance.
+  people.forEach((p) => new Set(p.prefDates || []).forEach((d) => (hearts[d] = (hearts[d] || 0) + heads(p))));
   const total = headCount(people);
   const lost = (names) => names.reduce((s, nick) => s + (weight[nick] || 1), 0);
   // Heads lost across the whole day: on equal scores a day with more open slots is the safer pick.
