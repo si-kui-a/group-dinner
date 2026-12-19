@@ -6,11 +6,14 @@ export const FONT = '"Zen Maru Gothic", "M PLUS Rounded 1c", "Noto Sans TC", "Mi
 export const FONT_NUM = 'Fredoka, Quicksand, "Zen Maru Gothic", "Noto Sans TC", system-ui, sans-serif';
 const C = { bg: "#f2f8ff", border: "#CFE3FF", text: "#435b78", muted: "#7a94b2", deep: "#5b9ce6", chip: "#f0f7ff", chipLine: "#c8e1ff", total: "#EEF6FF", pink: "#C25E83", pinkBg: "#fdeaf1", okBg: "#E6F8F1", ok: "#3f8f73", missBg: "#EAF3FF", miss: "#4A82C4" };
 
-// slot: { text, lostHeads, total, nicks:[string], notEarly:[string] }  plan: a topPlans item
-// opts: { showNicks, floorName, earlyLabel, statusText }
+// slot: { text, lostHeads, total, canNicks:[string], nicks:[string] (blocked), notEarly:[string] }  plan: a topPlans item
+// opts: { showNicks, menu: "brief"|"full", floorName, earlyLabel, statusText }
+export const BRIEF_MAX = 8;
 export const cardModel = (slot, plan, opts) => {
   const cats = [...new Set(plan.items.map((m) => m.cat || "其他"))];
   const groups = cats.map((c) => ({ cat: c, names: plan.items.filter((m) => (m.cat || "其他") === c).map((m) => m.name + (plan.early && m.kind === "food" ? " ½" : "")) }));
+  const flat = groups.flatMap((g) => g.names);
+  const brief = opts.menu !== "full" && flat.length > BRIEF_MAX;
   const can = slot.total - slot.lostHeads;
   const rows = [[`包廂／座位（計 ${plan.hours} 小時）`, plan.roomRaw], ["人頭費", plan.headRaw]];
   if (plan.hostessRaw) rows.push(["公關", plan.hostessRaw]);
@@ -20,12 +23,14 @@ export const cardModel = (slot, plan, opts) => {
     when: slot.text,
     attend: slot.lostHeads ? `${can}／${slot.total} 人可` : "全員可",
     all: !slot.lostHeads,
+    canNicks: opts.showNicks && slot.canNicks?.length ? `可：${slot.canNicks.join("、")}` : "",
     nicks: opts.showNicks && slot.nicks.length ? `不行：${slot.nicks.join("、")}` : "",
     late: opts.showNicks && slot.notEarly.length ? `20:00 前未到：${slot.notEarly.join("、")}` : "",
     head: `${opts.floorName} • ${plan.early ? opts.earlyLabel : "原價"}`,
     status: opts.statusText || "",
     label: plan.label,
-    groups, rows, total: plan.total, perPerson: plan.perPerson,
+    brief, more: brief ? flat.length - BRIEF_MAX : 0,
+    groups: brief ? [{ cat: `精選 ${BRIEF_MAX} 道`, names: flat.slice(0, BRIEF_MAX) }] : groups, rows, total: plan.total, perPerson: plan.perPerson,
   };
 };
 
@@ -67,7 +72,7 @@ export const drawCard = (canvas, m) => {
     g.fillStyle = m.all ? C.okBg : C.missBg; rr(g, PAD + 30, t + 4, w, 40, 20); g.fill();
     g.fillStyle = m.all ? C.ok : C.miss; g.textBaseline = "middle"; g.fillText(m.attend, PAD + 50, t + 25);
   });
-  for (const s of [m.nicks, m.late].filter(Boolean)) wrap(s, 24, 400, inW).forEach((l) => add(34, text(l, 24, 400, C.muted)));
+  for (const s of [m.canNicks, m.nicks, m.late].filter(Boolean)) wrap(s, 24, 400, inW).forEach((l) => add(34, text(l, 24, 400, C.muted)));
   add(20, () => {});
   add(14, (t) => { g.strokeStyle = C.border; g.setLineDash([8, 6]); g.lineWidth = 2; g.beginPath(); g.moveTo(PAD + 30, t); g.lineTo(W - PAD - 30, t); g.stroke(); g.setLineDash([]); });
   add(24, () => {});
@@ -77,7 +82,12 @@ export const drawCard = (canvas, m) => {
     const grd = g.createLinearGradient(PAD + 30, 0, PAD + 30 + w, 0); grd.addColorStop(0, "#8EC5FF"); grd.addColorStop(1, "#6FAEF5");
     g.fillStyle = grd; rr(g, PAD + 30, t, w, 44, 22); g.fill();
     g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(m.head, PAD + 52, t + 23);
-    if (m.status) { g.fillStyle = C.muted; font(g, 24, 600); g.fillText(m.status, PAD + 30 + w + 20, t + 23); }
+    if (m.status) {
+      font(g, 24, 600);
+      const sw = g.measureText(m.status).width + 36;
+      g.fillStyle = C.missBg; rr(g, PAD + 30 + w + 14, t, sw, 44, 22); g.fill();
+      g.fillStyle = C.miss; g.textBaseline = "middle"; g.fillText(m.status, PAD + 30 + w + 32, t + 23);
+    }
   });
   wrap(m.label, 24, 400, inW).forEach((l) => add(34, text(l, 24, 400, C.muted)));
   add(10, () => {});
@@ -90,6 +100,12 @@ export const drawCard = (canvas, m) => {
       g.fillStyle = C.text; font(g, 26, 500); g.textBaseline = "middle"; g.fillText(c.n, c.x + 18, t + c.y + 22);
     }));
   }
+  if (m.more) add(52, (t) => {
+    font(g, 26, 700);
+    const label = `+${m.more} 道餐點`, w = g.measureText(label).width + 36;
+    g.fillStyle = C.pinkBg; rr(g, PAD + 30, t + 4, w, 42, 21); g.fill();
+    g.fillStyle = C.pink; g.textBaseline = "middle"; g.fillText(label, PAD + 48, t + 26);
+  });
   if (!m.groups.length) add(44, text("只有固定費用", 26, 400, C.muted));
   add(12, () => {});
   for (const [label, n] of m.rows) {
@@ -146,16 +162,21 @@ export const shareFile = (blob, name) => navigator.share({ files: [new File([blo
 const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL }) {
-  const s = { ctx: { slots: [], plans: [] }, share: { slot: 0, plan: 0, nicks: false } };
+  const s = { ctx: { slots: [], plans: [] }, share: { slot: 0, plan: 0, nicks: false, menu: "brief" } };
   const model = () => {
     const p = s.ctx.plans[s.share.plan], sl = s.ctx.slots[s.share.slot];
     if (!p || !sl) return null;
     const st = STATUS[p.status] || STATUS.none;
-    return cardModel(sl, p, { showNicks: s.share.nicks, floorName: FLOOR_NAME[p.floor], earlyLabel: EARLY_LABEL, statusText: st[1] + (p.over && p.status !== "ok" ? ` +$${p.over}` : "") });
+    return cardModel(sl, p, { showNicks: s.share.nicks, menu: s.share.menu, floorName: FLOOR_NAME[p.floor], earlyLabel: EARLY_LABEL, statusText: st[1] + (p.over && p.status !== "ok" ? ` +$${p.over}` : "") });
   };
   s.paint = () => {
     const cv = document.getElementById("scPreview"), m = model();
     if (cv && m) drawCard(cv, m);
+  };
+  s.setMenu = (mode) => {
+    s.share.menu = mode === "full" ? "full" : "brief";
+    document.querySelectorAll("[data-sc-menu]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scMenu === s.share.menu)));
+    s.paint();
   };
   s.action = async (act) => {
     const msg = document.getElementById("scMsg"), m = model();
@@ -172,7 +193,7 @@ export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL }) {
     // The picks live in module state so the 3-second re-render keeps them.
     const rawWho = (nick) => nick + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
     s.ctx = {
-      slots: slots5.map((x) => ({ text: when(x), lostHeads: x.lostHeads, total, nicks: x.blocked.filter(validNick).map(rawWho), notEarly: x.notEarly.filter(validNick).map(rawWho) })),
+      slots: slots5.map((x) => ({ text: when(x), lostHeads: x.lostHeads, total, canNicks: named.filter((p) => validNick(p.nick) && !x.blocked.includes(p.nick)).map((p) => rawWho(p.nick)), nicks: x.blocked.filter(validNick).map(rawWho), notEarly: x.notEarly.filter(validNick).map(rawWho) })),
       plans: example ? [] : plans5,
     };
     s.share.slot = Math.min(s.share.slot, Math.max(0, s.ctx.slots.length - 1));
@@ -184,7 +205,8 @@ export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL }) {
         <label>日期時段 <select data-sc="slot">${opt(s.ctx.slots, s.share.slot, (x, i) => `${i + 1}. ${x.text}`)}</select></label>
         <label>方案 <select data-sc="plan">${opt(s.ctx.plans, s.share.plan, (p, i) => `${i + 1}. ${FLOOR_NAME[p.floor]}・合計 ${p.total}`)}</select></label>
         <label class="sc-check"><input type="checkbox" data-sc="nicks"${s.share.nicks ? " checked" : ""}> 圖卡顯示暱稱（預設不顯示）</label>
-        <div class="chips"><button type="button" class="chip" data-sc-act="copy"${canCopy() ? "" : " disabled"}>複製圖片</button><button type="button" class="chip" data-sc-act="download">下載圖片</button>${navigator.share ? '<button type="button" class="chip" data-sc-act="share">分享</button>' : ""}</div>
+        <div class="seg" role="group" aria-label="圖卡菜單"><button type="button" class="chip" data-sc-menu="brief" aria-pressed="${s.share.menu !== "full"}">精簡菜單</button><button type="button" class="chip" data-sc-menu="full" aria-pressed="${s.share.menu === "full"}">完整菜單</button></div>
+        <div class="chips sc-actions"><button type="button" class="chip" data-sc-act="copy"${canCopy() ? "" : " disabled"}>複製圖片</button><button type="button" class="chip" data-sc-act="download">下載圖片</button>${navigator.share ? '<button type="button" class="chip" data-sc-act="share">分享</button>' : ""}</div>
         <p class="note-grey" id="scMsg"></p>
         <canvas id="scPreview" class="sc-preview" aria-label="分享圖卡預覽"></canvas>
       </div>`

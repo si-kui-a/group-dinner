@@ -300,3 +300,16 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .top-card .total { display: grid; grid-template-columns: 1fr auto; gap: .15rem 1rem; align-items: baseline; }
 .top-card .total span { display: contents; }
 .top-card .total span b { text-align: right; font-variant-numeric: tabular-nums; }
+/* share card: no decorative glyph on its heading, toggle + action buttons aligned */
+.sc-box { margin-top: .4rem; }
+#results h3:has(+ .sc-box)::before { content: none; }
+.sc-box .sc-check { margin: 0; font-weight: 500; }
+.sc-box .sc-check input { margin: 0; accent-color: var(--pink-deep); }
+.sc-box .seg { display: inline-flex; gap: 6px; }
+.sc-box .seg .chip[aria-pressed=true] { background: var(--pink-soft); border-color: var(--pink-deep); color: #d9689c; box-shadow: none; }
+.sc-box .sc-actions { margin: .2rem 0; gap: 8px; }
+.sc-box .sc-actions .chip { min-height: 44px; padding: .45rem 1.1rem; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+.sc-box .sc-actions .chip::before { font-size: .95em; line-height: 1; }
+.sc-box [data-sc-act=copy]::before { content: "⧉"; }
+.sc-box [data-sc-act=download]::before { content: "↓"; }
+.sc-box [data-sc-act=share]::before { content: "↗"; }

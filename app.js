@@ -274,6 +274,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "submit") return;
   if (b.dataset.scAct) return sc.action(b.dataset.scAct);
+  if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
     else top5Cfg.early = b.dataset.top === "early";
