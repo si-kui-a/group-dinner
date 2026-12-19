@@ -160,26 +160,7 @@ function renderResults() {
     ? `<h3>最期望的日期</h3><p>${prefList.map(([d, c]) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）♡ ${c}`).map(esc).join("・")}</p>`
     : "";
 
-  // Share card: the picks live in module state so the 3-second re-render keeps them.
-  const rawWho = (nick) => nick + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
-  sc.ctx = {
-    slots: slots5.map((x) => ({ text: when(x), lostHeads: x.lostHeads, total, nicks: x.blocked.filter(validNick).map(rawWho), notEarly: x.notEarly.filter(validNick).map(rawWho) })),
-    plans: example ? [] : plans5,
-  };
-  share.slot = Math.min(share.slot, Math.max(0, sc.ctx.slots.length - 1));
-  share.plan = Math.min(share.plan, Math.max(0, sc.ctx.plans.length - 1));
-  const opt = (list, cur, label) => list.map((x, i) => `<option value="${i}"${i === cur ? " selected" : ""}>${esc(label(x, i))}</option>`).join("");
-  const shareBox = sc.ctx.slots.length && sc.ctx.plans.length
-    ? `<h3>分享圖卡</h3>
-    <div class="sc-box">
-      <label>日期時段 <select data-sc="slot">${opt(sc.ctx.slots, share.slot, (x, i) => `${i + 1}. ${x.text}`)}</select></label>
-      <label>方案 <select data-sc="plan">${opt(sc.ctx.plans, share.plan, (p, i) => `${i + 1}. ${FLOOR_NAME[p.floor]}・合計 ${p.total}`)}</select></label>
-      <label class="sc-check"><input type="checkbox" data-sc="nicks"${share.nicks ? " checked" : ""}> 圖卡顯示暱稱（預設不顯示）</label>
-      <div class="chips"><button type="button" class="chip" data-sc-act="copy"${canCopy() ? "" : " disabled"}>複製圖片</button><button type="button" class="chip" data-sc-act="download">下載圖片</button>${navigator.share ? '<button type="button" class="chip" data-sc-act="share">分享</button>' : ""}</div>
-      <p class="note-grey" id="scMsg"></p>
-      <canvas id="scPreview" class="sc-preview" aria-label="分享圖卡預覽"></canvas>
-    </div>`
-    : "";
+  const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
   setHtmlKeepOpen($("results"), `
     <h3>參與者（${total}）</h3>
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>

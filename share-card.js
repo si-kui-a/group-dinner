@@ -143,6 +143,8 @@ export const canShareFile = (blob, name) => { try { return !!navigator.canShare?
 export const shareFile = (blob, name) => navigator.share({ files: [new File([blob], name, { type: "image/png" })] });
 
 // UI glue shared by both sites: picks live here so a re-render of the page keeps them.
+const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
 export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL }) {
   const s = { ctx: { slots: [], plans: [] }, share: { slot: 0, plan: 0, nicks: false } };
   const model = () => {
@@ -165,6 +167,28 @@ export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL }) {
       else if (act === "share") { if (canShareFile(blob, name)) await shareFile(blob, name); else { download(blob, name); say("此裝置不支援直接分享，已改為下載。"); } }
       else { download(blob, name); say("已下載圖片。"); }
     } catch (e) { if (e?.name !== "AbortError") say("無法完成，請改用「下載圖片」。"); }
+  };
+  s.box = ({ slots5, plans5, example, when, heads, named, validNick, total }) => {
+    // The picks live in module state so the 3-second re-render keeps them.
+    const rawWho = (nick) => nick + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
+    s.ctx = {
+      slots: slots5.map((x) => ({ text: when(x), lostHeads: x.lostHeads, total, nicks: x.blocked.filter(validNick).map(rawWho), notEarly: x.notEarly.filter(validNick).map(rawWho) })),
+      plans: example ? [] : plans5,
+    };
+    s.share.slot = Math.min(s.share.slot, Math.max(0, s.ctx.slots.length - 1));
+    s.share.plan = Math.min(s.share.plan, Math.max(0, s.ctx.plans.length - 1));
+    const opt = (list, cur, label) => list.map((x, i) => `<option value="${i}"${i === cur ? " selected" : ""}>${escHtml(label(x, i))}</option>`).join("");
+    return s.ctx.slots.length && s.ctx.plans.length
+      ? `<h3>分享圖卡</h3>
+      <div class="sc-box">
+        <label>日期時段 <select data-sc="slot">${opt(s.ctx.slots, s.share.slot, (x, i) => `${i + 1}. ${x.text}`)}</select></label>
+        <label>方案 <select data-sc="plan">${opt(s.ctx.plans, s.share.plan, (p, i) => `${i + 1}. ${FLOOR_NAME[p.floor]}・合計 ${p.total}`)}</select></label>
+        <label class="sc-check"><input type="checkbox" data-sc="nicks"${s.share.nicks ? " checked" : ""}> 圖卡顯示暱稱（預設不顯示）</label>
+        <div class="chips"><button type="button" class="chip" data-sc-act="copy"${canCopy() ? "" : " disabled"}>複製圖片</button><button type="button" class="chip" data-sc-act="download">下載圖片</button>${navigator.share ? '<button type="button" class="chip" data-sc-act="share">分享</button>' : ""}</div>
+        <p class="note-grey" id="scMsg"></p>
+        <canvas id="scPreview" class="sc-preview" aria-label="分享圖卡預覽"></canvas>
+      </div>`
+      : "";
   };
   return s;
 }
