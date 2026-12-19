@@ -142,21 +142,27 @@ export const roomName = (floor, n) =>
 export const HOSTESS_UNIT = { 1: 260, 2: 1800 }; // 1F per 10 minutes, 2F per 鐘
 const BEAM = 300;
 
-// Best dish combinations that fit the budget: most votes first, then cheaper, then by id.
+// 金三寶: the three signature dishes 炸雞腿, 炸水餃 (a.k.a. 炸黃金餃) and 酸辣湯.
+// They rank as if they carried SIGNATURE_BONUS extra votes; shown vote counts stay real.
+export const SIGNATURE_IDS = new Set(["F-0665", "F-0528", "F-0542"]);
+export const SIGNATURE_BONUS = 0.5;
+export const weight = (m) => m.votes + (SIGNATURE_IDS.has(m.id) ? SIGNATURE_BONUS : 0);
+
+// Best dish combinations that fit the budget: most weighted votes first, then cheaper, then by id.
 // Beam search keeps this fast however many dishes were voted for.
 export function topCombos(items, fits, limit = 3) {
-  let states = [{ ids: [], votes: 0, sum: 0 }];
-  const order = [...items].sort((a, b) => b.votes - a.votes || a.line - b.line || a.id.localeCompare(b.id));
-  const rank = (a, b) => b.votes - a.votes || a.sum - b.sum || a.ids.join().localeCompare(b.ids.join());
+  let states = [{ ids: [], votes: 0, score: 0, sum: 0 }];
+  const order = [...items].sort((a, b) => weight(b) - weight(a) || a.line - b.line || a.id.localeCompare(b.id));
+  const rank = (a, b) => b.score - a.score || a.sum - b.sum || a.ids.join().localeCompare(b.ids.join());
   for (const m of order) {
-    const next = states.filter((s) => fits(s.sum + m.line)).map((s) => ({ ids: [...s.ids, m.id], votes: s.votes + m.votes, sum: s.sum + m.line }));
+    const next = states.filter((s) => fits(s.sum + m.line)).map((s) => ({ ids: [...s.ids, m.id], votes: s.votes + m.votes, score: s.score + weight(m), sum: s.sum + m.line }));
     states = [...states, ...next].sort(rank).slice(0, BEAM);
   }
   const byId = Object.fromEntries(items.map((m) => [m.id, m]));
   return states
     .filter((s) => s.ids.length)
     .slice(0, limit)
-    .map((s) => ({ items: s.ids.map((id) => byId[id]), votes: s.votes, sum: s.sum }));
+    .map((s) => ({ items: s.ids.map((id) => byId[id]), votes: s.votes, score: s.score, sum: s.sum }));
 }
 
 // Grand total for a plan whose items cost `sum`: 2F head fee offsets food and drink (never below the head fee), 1F adds it.
@@ -173,7 +179,7 @@ export function topPlans(people, menu, cfg, limit = 5) {
     for (const early of [false, true]) {
       const r = plan(floor, people, menu, { ...cfg, early });
       if (!r || (early && r.earlyCount === 0)) continue;
-      const byVotes = (a, b) => b.votes - a.votes || a.line - b.line || a.id.localeCompare(b.id);
+      const byVotes = (a, b) => weight(b) - weight(a) || a.line - b.line || a.id.localeCompare(b.id);
       const foods = r.voted.filter((m) => m.kind === "food").sort(byVotes);
       const drinks = r.voted.filter((m) => m.kind !== "food").sort(byVotes);
       const all = [...r.voted].sort(byVotes);

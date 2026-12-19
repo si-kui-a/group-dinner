@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
-  FIRST_DATE, LAST_DATE, SLOTS, stayHours, slotWindow, upcoming, clock,
+  FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, stayHours, slotWindow, upcoming, clock,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -293,12 +293,12 @@ test("invariants hold for 600 random groups on the real menu", () => {
     assert.ok(r.credit >= 0 && r.credit <= r.head, tag);
     // 3. never exceeds the group budget once anything is picked
     if (r.picked.length) assert.ok(r.total <= r.cap * r.n, tag);
-    // 4. up to 3 combos, each within budget, best (votes, then cheaper) first; picked is the first
+    // 4. up to 3 combos, each within budget, best (weighted score, then cheaper) first; picked is the first
     assert.ok(r.combos.length <= 3, tag);
     r.combos.forEach((c) => assert.ok(c.total <= r.cap * r.n, `${tag} combo over budget`));
     for (let k = 1; k < r.combos.length; k++) {
       const [x, y] = [r.combos[k - 1], r.combos[k]];
-      assert.ok(x.votes > y.votes || (x.votes === y.votes && x.sum <= y.sum), `${tag} combo order`);
+      assert.ok(x.score > y.score || (x.score === y.score && x.sum <= y.sum), `${tag} combo order`);
     }
     assert.deepEqual(r.picked, r.combos[0]?.items || [], tag);
     // 5. picked + skipped = exactly the dishes somebody voted for, no duplicates, votes > 0
@@ -454,4 +454,29 @@ test("topSlots: beforeHour 20 keeps only noon and early slots", () => {
   assert.equal(early.length, 4);
   assert.ok(early.every((x) => x.slot !== "eve"));
   assert.equal(early[0].date, "2027-01-09"); // a is blocked 1/8 before 20:00, so 1/9 wins
+});
+
+// ---------- 金三寶 (signature dishes) ----------
+test("金三寶 ids are exactly 炸雞腿, 炸水餃, 酸辣湯 in the real menu", () => {
+  const names = [...SIGNATURE_IDS].map((id) => MENU.find((m) => m.id === id)?.name).sort();
+  assert.deepEqual(names, ["炸水餃", "炸雞腿", "酸辣湯"]);
+});
+
+test("金三寶: a signature dish beats a plain dish with the same votes, real votes unchanged", () => {
+  const items = [
+    { id: "F-0001", votes: 2, line: 100 }, // plain and cheaper
+    { id: "F-0665", votes: 2, line: 400 }, // 炸雞腿
+  ];
+  const [best] = topCombos(items, (s) => s <= 400, 3);
+  assert.deepEqual(best.items.map((m) => m.id), ["F-0665"]); // equal votes: weight 2.5 > 2
+  assert.equal(best.votes, 2);
+});
+
+test("金三寶: the bonus is half a vote, so one extra real vote still wins", () => {
+  const items = [
+    { id: "F-0001", votes: 3, line: 400 },
+    { id: "F-0542", votes: 2, line: 400 }, // 酸辣湯: 2.5 < 3
+  ];
+  const [best] = topCombos(items, (s) => s <= 400, 3);
+  assert.deepEqual(best.items.map((m) => m.id), ["F-0001"]);
 });
