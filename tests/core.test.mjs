@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { median, withFee, plan, availability, commonDays, topSlots, dateRange, isBlocked, heads, headCount, MAX_EXTRA, topPlans, planTotal } from "../core.js";
+import { median, withFee, plan, availability, commonDays, topSlots, dateRange, isBlocked, offSummary, heads, headCount, MAX_EXTRA, topPlans, planTotal } from "../core.js";
 
 const menu = [
   { id: "F-a", floor: "all", kind: "food", cat: "x", name: "A", price: 350 },
@@ -137,4 +137,14 @@ test("topSlots: lostHeads counts companions of blocked people", () => {
   const x = topSlots(availability(ppl, ["2027-01-08"]), ppl, 3).find((s) => s.slot === "eve");
   assert.equal(x.lostHeads, 3);
   assert.equal(x.blocked.length, 1);
+});
+
+test("offSummary counts days with any cannot-slot; unmarked days are free", () => {
+  const dates = ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"];
+  assert.deepEqual(offSummary({ offDates: {}, offWeek: {} }, dates), { marked: 0, free: 4 });
+  // 1/3 has an empty list (clicked but nothing marked) -> still free
+  const p = { offDates: { "2027-01-02": ["noon"], "2027-01-03": [] }, offWeek: {} };
+  assert.deepEqual(offSummary(p, dates), { marked: 1, free: 3 });
+  // weekly mark on Tuesday (1/5/2027 is a Tuesday)
+  assert.deepEqual(offSummary({ offDates: {}, offWeek: { 2: ["eve"] } }, dates), { marked: 1, free: 3 });
 });
