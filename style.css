@@ -278,3 +278,6 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .top-card td.num { font-variant-numeric: tabular-nums; }
 .chips:has([data-top]) { flex-wrap: wrap; gap: 8px; }
 .chips:has([data-top]) .chip { min-height: 40px; border-radius: 999px; }
+.top-card .cat-group { margin: .35rem 0 0; }
+.top-card .cat-name { display: block; font-size: .78rem; color: #7a8aa0; letter-spacing: .04em; }
+.top-card .cat-group .chips { margin: .15rem 0 0; }

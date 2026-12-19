@@ -63,6 +63,8 @@ test("top5Card folds dishes past 6, shows diff vs #1, marks credit, lines sum to
   const html = top5Card(big, 1, plans);
   const shown = html.split('<details class="dish-fold">')[0].split('<span class="tag">').length - 1;
   assert.equal(shown, 6);
+  assert.match(html, /class="cat-name">/);
+  assert.equal(html.split('<span class="tag">').length - 1, big.items.length);
   assert.ok(html.includes(`+${big.items.length - 6} 道 • 展開完整菜單`));
   assert.match(top5Card(plans[1], 1, plans), /class="top-diff">與 #1/);
   assert.doesNotMatch(top5Card(plans[0], 0, plans), /top-diff/);

@@ -15,6 +15,11 @@ export const planName =(r) => `${r.floor === "1" ? "1F 舞廳" : "2F KTV"} • $
 export const STATUS = { ok: ["st-ok", "符合區間"], near: ["st-near", "微超標"], over: ["st-over", "超標"], none: ["st-none", "無預算資料"] };
 const TOP_SHOWN = 6;
 const pill = (p) => (m) => `<span class="tag">${esc(m.name)}${p.early && m.kind === "food" ? " ½" : ""}</span>`;
+// Dishes grouped under their menu category (order of first appearance), so a long list reads by section.
+const byCat = (items, p) => {
+  const order = [...new Set(items.map((m) => m.cat || "其他"))];
+  return order.map((c) => `<div class="cat-group"><span class="cat-name">${esc(c)}</span><div class="chips">${items.filter((m) => (m.cat || "其他") === c).map(pill(p)).join("")}</div></div>`).join("");
+};
 // One line saying how this card differs from #1, so cards do not read as copies.
 export const topDiff = (p, first) => {
   if (!first || first === p) return "";
@@ -30,10 +35,11 @@ export const topDiff = (p, first) => {
 export const top5Card = (p, i, all) => {
   const [cls, text] = STATUS[p.status];
   const tag = p.status === "near" || p.status === "over" ? `${text} +$${p.over}` : text;
-  const head = p.items.slice(0, TOP_SHOWN).map(pill(p)).join("");
-  const rest = p.items.slice(TOP_SHOWN);
-  const fold = rest.length ? `<details class="dish-fold"><summary><span class="when-closed">+${rest.length} 道 • 展開完整菜單</span><span class="when-open">收合</span></summary><div class="chips">${rest.map(pill(p)).join("")}</div></details>` : "";
-  const chips = p.items.length ? `<div class="chips">${head}</div>${fold}` : '<div class="chips"><span class="empty">只有固定費用</span></div>';
+  const sorted = [...new Set(p.items.map((m) => m.cat || "其他"))].flatMap((c) => p.items.filter((m) => (m.cat || "其他") === c));
+  const head = byCat(sorted.slice(0, TOP_SHOWN), p);
+  const rest = sorted.slice(TOP_SHOWN);
+  const fold = rest.length ? `<details class="dish-fold"><summary><span class="when-closed">+${rest.length} 道 • 展開完整菜單</span><span class="when-open">收合</span></summary>${byCat(rest, p)}</details>` : "";
+  const chips = p.items.length ? `${head}${fold}` : '<div class="chips"><span class="empty">只有固定費用</span></div>';
   const range = p.lo == null ? "" : `區間 ${p.lo}–${p.hi}`;
   const row = (label, n) => `<tr><td>${label}</td><td class="num">${n}</td></tr>`;
   return `<div class="top-card${i === 0 ? " first" : ""}"><div class="top-head"><span class="rank">#${i + 1}</span><span class="pill-title">${FLOOR_NAME[p.floor]} • ${p.early ? EARLY_LABEL : "原價"}</span><span class="st ${cls}">${tag}</span></div>
