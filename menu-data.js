@@ -697,8 +697,8 @@ export const MENU = [
 "price": 6500
 },
 {
-"id": "1-0132",
-"floor": "1",
+"id": "A-0132",
+"floor": "all",
 "kind": "drink",
 "cat": "洋酒類",
 "name": "軒尼詩 VSOP",
@@ -729,8 +729,8 @@ export const MENU = [
 "price": 3800
 },
 {
-"id": "1-0695",
-"floor": "1",
+"id": "A-0695",
+"floor": "all",
 "kind": "drink",
 "cat": "洋酒類",
 "name": "蘇格登12年威士忌",
@@ -809,8 +809,8 @@ export const MENU = [
 "price": 2000
 },
 {
-"id": "1-0953",
-"floor": "1",
+"id": "A-0953",
+"floor": "all",
 "kind": "drink",
 "cat": "洋酒類",
 "name": "汀士頓傳承",
@@ -905,8 +905,8 @@ export const MENU = [
 "price": 65
 },
 {
-"id": "1-1176",
-"floor": "1",
+"id": "A-1176",
+"floor": "all",
 "kind": "drink",
 "cat": "水類",
 "name": "鹼性離子水",
@@ -985,14 +985,6 @@ export const MENU = [
 "price": 6500
 },
 {
-"id": "2-0132",
-"floor": "2",
-"kind": "drink",
-"cat": "洋酒類",
-"name": "軒尼詩 VSOP",
-"price": 2400
-},
-{
 "id": "2-0203",
 "floor": "2",
 "kind": "drink",
@@ -1007,14 +999,6 @@ export const MENU = [
 "cat": "洋酒類",
 "name": "JWB 藍牌",
 "price": 5000
-},
-{
-"id": "2-0695",
-"floor": "2",
-"kind": "drink",
-"cat": "洋酒類",
-"name": "蘇格登12年威士忌",
-"price": 1500
 },
 {
 "id": "2-0742",
@@ -1055,14 +1039,6 @@ export const MENU = [
 "cat": "洋酒類",
 "name": "格蘭利威13年雪莉桶 0.7L",
 "price": 2800
-},
-{
-"id": "2-0953",
-"floor": "2",
-"kind": "drink",
-"cat": "洋酒類",
-"name": "汀士頓傳承",
-"price": 1300
 },
 {
 "id": "2-0954",
@@ -1215,14 +1191,6 @@ export const MENU = [
 "cat": "自帶酒開瓶費",
 "name": "啤酒開瓶費",
 "price": 30
-},
-{
-"id": "2-1176",
-"floor": "2",
-"kind": "drink",
-"cat": "水類",
-"name": "鹼性離子水",
-"price": 60
 },
 {
 "id": "2-0614",
