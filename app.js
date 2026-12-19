@@ -1,6 +1,7 @@
 import { MENU } from "./menu-data.js";
 import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
+import { createShare } from "./share-card.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -101,29 +102,8 @@ const roster = () => {
   return mine ? [...others, { ...me, nick: mine }] : others;
 };
 
-let shareCtx = { slots: [], plans: [] };
-const share = { slot: 0, plan: 0, nicks: false };
-const shareModel = () => {
-  const p = shareCtx.plans[share.plan], sl = shareCtx.slots[share.slot];
-  if (!p || !sl) return null;
-  const st = STATUS[p.status] || STATUS.none;
-  return cardModel(sl, p, { showNicks: share.nicks, floorName: FLOOR_NAME[p.floor], earlyLabel: EARLY_LABEL, statusText: st[1] + (p.over && p.status !== "ok" ? ` +$${p.over}` : "") });
-};
-function paintSharePreview() {
-  const cv = document.getElementById("scPreview"), m = shareModel();
-  if (cv && m) drawCard(cv, m);
-}
-async function shareAction(act) {
-  const msg = document.getElementById("scMsg"), m = shareModel();
-  if (!m) return;
-  const say = (t) => msg && (msg.textContent = t);
-  try {
-    const blob = await renderBlob(m), name = fileName(m);
-    if (act === "copy") { await copyImage(blob); say("已複製圖片，可直接貼上。"); }
-    else if (act === "share") { if (canShareFile(blob, name)) await shareFile(blob, name); else { download(blob, name); say("此裝置不支援直接分享，已改為下載。"); } }
-    else { download(blob, name); say("已下載圖片。"); }
-  } catch (e) { if (e?.name !== "AbortError") say("無法完成，請改用「下載圖片」。"); }
-}
+const sc = createShare({ STATUS, FLOOR_NAME, EARLY_LABEL });
+const share = sc.share;
 
 function renderResults() {
   const named = roster();
@@ -182,18 +162,18 @@ function renderResults() {
 
   // Share card: the picks live in module state so the 3-second re-render keeps them.
   const rawWho = (nick) => nick + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
-  shareCtx = {
+  sc.ctx = {
     slots: slots5.map((x) => ({ text: when(x), lostHeads: x.lostHeads, total, nicks: x.blocked.filter(validNick).map(rawWho), notEarly: x.notEarly.filter(validNick).map(rawWho) })),
     plans: example ? [] : plans5,
   };
-  share.slot = Math.min(share.slot, Math.max(0, shareCtx.slots.length - 1));
-  share.plan = Math.min(share.plan, Math.max(0, shareCtx.plans.length - 1));
+  share.slot = Math.min(share.slot, Math.max(0, sc.ctx.slots.length - 1));
+  share.plan = Math.min(share.plan, Math.max(0, sc.ctx.plans.length - 1));
   const opt = (list, cur, label) => list.map((x, i) => `<option value="${i}"${i === cur ? " selected" : ""}>${esc(label(x, i))}</option>`).join("");
-  const shareBox = shareCtx.slots.length && shareCtx.plans.length
+  const shareBox = sc.ctx.slots.length && sc.ctx.plans.length
     ? `<h3>分享圖卡</h3>
     <div class="sc-box">
-      <label>日期時段 <select data-sc="slot">${opt(shareCtx.slots, share.slot, (x, i) => `${i + 1}. ${x.text}`)}</select></label>
-      <label>方案 <select data-sc="plan">${opt(shareCtx.plans, share.plan, (p, i) => `${i + 1}. ${FLOOR_NAME[p.floor]}・合計 ${p.total}`)}</select></label>
+      <label>日期時段 <select data-sc="slot">${opt(sc.ctx.slots, share.slot, (x, i) => `${i + 1}. ${x.text}`)}</select></label>
+      <label>方案 <select data-sc="plan">${opt(sc.ctx.plans, share.plan, (p, i) => `${i + 1}. ${FLOOR_NAME[p.floor]}・合計 ${p.total}`)}</select></label>
       <label class="sc-check"><input type="checkbox" data-sc="nicks"${share.nicks ? " checked" : ""}> 圖卡顯示暱稱（預設不顯示）</label>
       <div class="chips"><button type="button" class="chip" data-sc-act="copy"${canCopy() ? "" : " disabled"}>複製圖片</button><button type="button" class="chip" data-sc-act="download">下載圖片</button>${navigator.share ? '<button type="button" class="chip" data-sc-act="share">分享</button>' : ""}</div>
       <p class="note-grey" id="scMsg"></p>
@@ -230,7 +210,7 @@ function renderResults() {
     ${shareBox}
     <p class="note">價格以現場為準。</p>`);
 
-  paintSharePreview();
+  sc.paint();
 
   const count = (id) => named.reduce((s, p) => s + (p.dishes?.includes(id) ? heads(p) : 0), 0);
   const top = Math.max(1, ...MENU.map((m) => count(m.id)));
@@ -307,12 +287,12 @@ document.addEventListener("change", (e) => {
   if (!k) return;
   if (k === "nicks") share.nicks = e.target.checked;
   else share[k] = +e.target.value;
-  paintSharePreview();
+  sc.paint();
 });
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "submit") return;
-  if (b.dataset.scAct) return shareAction(b.dataset.scAct);
+  if (b.dataset.scAct) return sc.action(b.dataset.scAct);
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
     else top5Cfg.early = b.dataset.top === "early";

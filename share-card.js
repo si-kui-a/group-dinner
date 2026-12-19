@@ -141,3 +141,30 @@ export function download(blob, name) {
 export const canCopy = () => !!(navigator.clipboard && window.ClipboardItem);
 export const canShareFile = (blob, name) => { try { return !!navigator.canShare?.({ files: [new File([blob], name, { type: "image/png" })] }); } catch { return false; } };
 export const shareFile = (blob, name) => navigator.share({ files: [new File([blob], name, { type: "image/png" })] });
+
+// UI glue shared by both sites: picks live here so a re-render of the page keeps them.
+export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL }) {
+  const s = { ctx: { slots: [], plans: [] }, share: { slot: 0, plan: 0, nicks: false } };
+  const model = () => {
+    const p = s.ctx.plans[s.share.plan], sl = s.ctx.slots[s.share.slot];
+    if (!p || !sl) return null;
+    const st = STATUS[p.status] || STATUS.none;
+    return cardModel(sl, p, { showNicks: s.share.nicks, floorName: FLOOR_NAME[p.floor], earlyLabel: EARLY_LABEL, statusText: st[1] + (p.over && p.status !== "ok" ? ` +$${p.over}` : "") });
+  };
+  s.paint = () => {
+    const cv = document.getElementById("scPreview"), m = model();
+    if (cv && m) drawCard(cv, m);
+  };
+  s.action = async (act) => {
+    const msg = document.getElementById("scMsg"), m = model();
+    if (!m) return;
+    const say = (t) => msg && (msg.textContent = t);
+    try {
+      const blob = await renderBlob(m), name = fileName(m);
+      if (act === "copy") { await copyImage(blob); say("已複製圖片，可直接貼上。"); }
+      else if (act === "share") { if (canShareFile(blob, name)) await shareFile(blob, name); else { download(blob, name); say("此裝置不支援直接分享，已改為下載。"); } }
+      else { download(blob, name); say("已下載圖片。"); }
+    } catch (e) { if (e?.name !== "AbortError") say("無法完成，請改用「下載圖片」。"); }
+  };
+  return s;
+}
