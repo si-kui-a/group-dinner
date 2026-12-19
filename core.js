@@ -88,7 +88,7 @@ export function topSlots(rows, people, limit = 5, beforeHour = Infinity) {
   const slotOrder = (id) => SLOTS.findIndex((s) => s.id === id);
   return rows
     .flatMap((r) =>
-      r.slots.filter((s) => SLOTS[slotOrder(s.id)].start < beforeHour).map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), hearts: hearts[r.date] || 0, attendees: total - lost(s.blocked), score: (total - lost(s.blocked)) * (total + 1) + (hearts[r.date] || 0) })),
+      r.slots.filter((s) => SLOTS[slotOrder(s.id)].start < beforeHour).map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), notEarly: SLOTS[slotOrder(s.id)].start < EARLY_BEFORE ? people.filter((p) => !p.early && !s.blocked.includes(p.nick)).map((p) => p.nick) : [], hearts: hearts[r.date] || 0, attendees: total - lost(s.blocked), score: (total - lost(s.blocked)) * (total + 1) + (hearts[r.date] || 0) })),
     )
     .sort((a, b) => b.score - a.score || lost(a.blocked) - lost(b.blocked) || dayLost[a.date] - dayLost[b.date] || a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot))
     .slice(0, limit);
@@ -213,7 +213,7 @@ export function topPlans(people, menu, cfg, limit = 5) {
         out.push({
           label, floor, early, n: r.n, items, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
           drinkSum: items.filter((m) => m.kind !== "food").reduce((s, m) => s + m.line, 0), total, perPerson: Math.ceil(total / r.n), hits, status, lo, hi, over,
-          overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, credit: r.creditable ? Math.min(r.head, sum) : 0,
+          overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, room: r.room, head: r.head, hostess: r.hostess, hours: r.hours, hostessUnits: r.hostessUnits, credit: r.creditable ? Math.min(r.head, sum) : 0,
           score: (status === "ok" ? 2 : 0) + fit + hits / Math.max(1, voteSum),
         });
       }
@@ -263,7 +263,7 @@ export function plan(floor, people, menu, cfg) {
   // Shown as a minus line so room + head + hostess + items - credit == total on screen.
   const credit = creditable ? Math.min(head, sum) : 0;
   return {
-    floor, n, cap, hours, early, earlyCount, room, roomName: roomName(floor, n), head, hostess, creditable, credit,
+    floor, n, cap, hours, early, earlyCount, room, roomRate: roomFee(floor, n), hostessUnits: units, roomName: roomName(floor, n), head, hostess, creditable, credit,
     picked, skipped, combos, voted, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
     fixedOnly: total(0), // cost with no food at all

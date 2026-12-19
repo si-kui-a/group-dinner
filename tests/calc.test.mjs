@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
-  FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, stayHours, slotWindow, upcoming, clock,
+  FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, topPlans, stayHours, slotWindow, upcoming, clock,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -479,4 +479,34 @@ test("金三寶: the bonus is half a vote, so one extra real vote still wins", (
   ];
   const [best] = topCombos(items, (s) => s <= 400, 3);
   assert.deepEqual(best.items.map((m) => m.id), ["F-0001"]);
+});
+
+// ---------- fee detail and who cannot come ----------
+test("plan exposes the hourly room rate and hostess units for the fee table", () => {
+  const r = plan("2", [P("a"), P("b"), P("c")], menu, { hours: 3, hostess: 1 });
+  assert.equal(r.roomRate, 1200); // 2F, up to 5 heads
+  assert.equal(r.hostessUnits, 1);
+  const r1 = plan("1", [P("a"), P("b")], menu, { hours: 3, hostess: 0 });
+  assert.equal(r1.roomRate, 600); // 1F, up to 10 heads
+  assert.equal(r1.hostessUnits, 1); // 1F must order at least one unit
+});
+
+test("topSlots: notEarly lists who refuses pre-20:00 entry, only on slots before 20:00 and not if already blocked", () => {
+  const a = { nick: "a", early: true, offWeek: {}, offDates: {} };
+  const b = { nick: "b", early: false, offWeek: {}, offDates: {} };
+  const c = { nick: "c", early: false, offWeek: {}, offDates: { "2027-01-09": ["noon"] } };
+  const rows = availability([a, b, c], ["2027-01-09"]);
+  const s = topSlots(rows, [a, b, c], 6);
+  const noon = s.find((x) => x.slot === "noon");
+  const eve = s.find((x) => x.slot === "eve");
+  assert.deepEqual(noon.notEarly, ["b"]); // c is blocked there, so not double-listed
+  assert.deepEqual(noon.blocked, ["c"]);
+  assert.deepEqual(eve.notEarly, []);
+});
+
+test("topPlans exposes the fixed-fee breakdown that sums to fixed", () => {
+  const p = topPlans([P("a"), P("b")], menu, { hours: 3, hostess: 1 })[0];
+  assert.equal(p.room + p.head + p.hostess, p.fixed);
+  assert.equal(typeof p.hours, "number");
+  assert.equal(typeof p.hostessUnits, "number");
 });
