@@ -46,3 +46,9 @@ test("app.js counts each person's favourite date once", async () => {
   const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.match(src, /new Set\(p\.prefDates \|\| \[\]\)\.forEach/);
 });
+
+test("app.js wiring: stored rows pass through normalizePerson", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(src, /people = rows\.filter\(\(r\) => r\.nick !== CONFIG_NICK\)\.map\(normalizePerson\)/);
+});

@@ -52,6 +52,39 @@ export const MAX_EXTRA = 9;
 export const heads = (p) => 1 + Math.min(MAX_EXTRA, Math.max(0, Math.floor(+p.extra) || 0));
 export const headCount = (people) => people.reduce((s, p) => s + heads(p), 0);
 
+// Stored answers come from other browsers/the server as free-form jsonb, so shape is never trusted.
+// This is the single entry point that clamps and dedupes every field; all later math may assume it.
+const uniqStrings = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => typeof x === "string"))];
+const cleanSlotMap = (m, keyOk) => {
+  const out = {};
+  if (!m || typeof m !== "object" || Array.isArray(m)) return out;
+  Object.entries(m).forEach(([k, v]) => {
+    const ids = uniqStrings(v).filter((id) => SLOTS.some((s) => s.id === id));
+    if (keyOk(k) && ids.length) out[k] = ids;
+  });
+  return out;
+};
+export function normalizePerson(row) {
+  const p = row && typeof row === "object" ? row : {};
+  const num = (v) => (Number.isFinite(+v) && v !== null && v !== "" && v !== true && v !== false ? +v : null);
+  const budget = num(p.budget);
+  const hours = num(p.hours);
+  return {
+    ...p,
+    nick: typeof p.nick === "string" ? p.nick : "",
+    extra: Math.min(MAX_EXTRA, Math.max(0, Math.floor(+p.extra) || 0)),
+    askCosplay: !!p.askCosplay,
+    floor: ["1", "2", "any"].includes(p.floor) ? p.floor : null,
+    budget: budget !== null && budget > 0 ? budget : null,
+    hours: hours !== null && hours > 0 ? hours : null,
+    early: !!p.early,
+    dishes: uniqStrings(p.dishes),
+    prefDates: uniqStrings(p.prefDates),
+    offDates: cleanSlotMap(p.offDates, (k) => /^\d{4}-\d{2}-\d{2}$/.test(k)),
+    offWeek: cleanSlotMap(p.offWeek, (k) => /^[0-6]$/.test(k)),
+  };
+}
+
 // Person shape: { nick, extra: 0..9, askCosplay: bool, floor: "1"|"2"|"any"|null, budget: number|null,
 //   dishes: [id], offDates: {date: [slotId]}, offWeek: {weekday: [slotId]} }
 export function isBlocked(p, date, slot) {
