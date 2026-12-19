@@ -1,0 +1,143 @@
+// Share image card: one Top-5 slot + one Top-5 plan drawn onto a canvas, then copied / downloaded / shared.
+// cardModel is pure (tested); drawCard needs a canvas. Fonts and colours mirror style.css; the CSP forbids
+// web fonts, so like the page this uses the same installed-font stack.
+export const W = 1080;
+export const FONT = '"Zen Maru Gothic", "M PLUS Rounded 1c", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
+export const FONT_NUM = 'Fredoka, Quicksand, "Zen Maru Gothic", "Noto Sans TC", system-ui, sans-serif';
+const C = { bg: "#f2f8ff", border: "#CFE3FF", text: "#435b78", muted: "#7a94b2", deep: "#5b9ce6", chip: "#f0f7ff", chipLine: "#c8e1ff", total: "#EEF6FF", pink: "#C25E83", pinkBg: "#fdeaf1", okBg: "#E6F8F1", ok: "#3f8f73", missBg: "#EAF3FF", miss: "#4A82C4" };
+
+// slot: { text, lostHeads, total, nicks:[string], notEarly:[string] }  plan: a topPlans item
+// opts: { showNicks, floorName, earlyLabel, statusText }
+export const cardModel = (slot, plan, opts) => {
+  const cats = [...new Set(plan.items.map((m) => m.cat || "其他"))];
+  const groups = cats.map((c) => ({ cat: c, names: plan.items.filter((m) => (m.cat || "其他") === c).map((m) => m.name + (plan.early && m.kind === "food" ? " ½" : "")) }));
+  const can = slot.total - slot.lostHeads;
+  const rows = [[`包廂／座位（計 ${plan.hours} 小時）`, plan.roomRaw], ["人頭費", plan.headRaw]];
+  if (plan.hostessRaw) rows.push(["公關", plan.hostessRaw]);
+  rows.push(["餐點", plan.foodRaw], ["酒水", plan.drinkRaw], ["服務費 10%", plan.fee]);
+  if (plan.credit) rows.push(["人頭費抵餐飲", -plan.credit]);
+  return {
+    when: slot.text,
+    attend: slot.lostHeads ? `${can}／${slot.total} 人可` : "全員可",
+    all: !slot.lostHeads,
+    nicks: opts.showNicks && slot.nicks.length ? `不行：${slot.nicks.join("、")}` : "",
+    late: opts.showNicks && slot.notEarly.length ? `20:00 前未到：${slot.notEarly.join("、")}` : "",
+    head: `${opts.floorName} • ${plan.early ? opts.earlyLabel : "原價"}`,
+    status: opts.statusText || "",
+    label: plan.label,
+    groups, rows, total: plan.total, perPerson: plan.perPerson,
+  };
+};
+
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
+const font = (g, size, weight = 400, num = false) => { g.font = `${weight} ${size}px ${num ? FONT_NUM : FONT}`; };
+
+// Draw in two passes (measure, then paint) so the height fits the dish list.
+export const drawCard = (canvas, m) => {
+  const g = canvas.getContext("2d");
+  const PAD = 56, IN = W - PAD * 2;
+  const wrap = (text, size, weight, maxW) => {
+    font(g, size, weight);
+    const out = []; let line = "";
+    for (const ch of text) { if (g.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; } else line += ch; }
+    return line ? [...out, line] : out;
+  };
+  const layoutChips = (names, x0, maxW) => {
+    font(g, 26, 500);
+    const pos = []; let x = 0, y = 0;
+    for (const n of names) {
+      const w = g.measureText(n).width + 36;
+      if (x && x + w > maxW) { x = 0; y += 50; }
+      pos.push({ n, x: x0 + x, y, w }); x += w + 10;
+    }
+    return { pos, h: y + 42 };
+  };
+  const steps = [];
+  let y = PAD + 24;
+  const add = (h, paint) => { const top = y; steps.push((o) => paint(top + o)); y += h; };
+  const text = (s, size, weight, color, x = PAD + 30, num = false) => (top) => { font(g, size, weight, num); g.fillStyle = color; g.textBaseline = "alphabetic"; g.fillText(s, x, top + size); };
+  const inW = IN - 60;
+
+  add(40, text("聚餐日期＋方案", 26, 700, C.deep));
+  const whenLines = wrap(m.when, 44, 900, inW);
+  whenLines.forEach((s) => add(58, text(s, 44, 900, C.text)));
+  add(56, (t) => {
+    font(g, 26, 700);
+    const w = g.measureText(m.attend).width + 40;
+    g.fillStyle = m.all ? C.okBg : C.missBg; rr(g, PAD + 30, t + 4, w, 40, 20); g.fill();
+    g.fillStyle = m.all ? C.ok : C.miss; g.textBaseline = "middle"; g.fillText(m.attend, PAD + 50, t + 25);
+  });
+  for (const s of [m.nicks, m.late].filter(Boolean)) wrap(s, 24, 400, inW).forEach((l) => add(34, text(l, 24, 400, C.muted)));
+  add(20, () => {});
+  add(14, (t) => { g.strokeStyle = C.border; g.setLineDash([8, 6]); g.lineWidth = 2; g.beginPath(); g.moveTo(PAD + 30, t); g.lineTo(W - PAD - 30, t); g.stroke(); g.setLineDash([]); });
+  add(24, () => {});
+  add(52, (t) => {
+    font(g, 28, 700);
+    const w = g.measureText(m.head).width + 44;
+    const grd = g.createLinearGradient(PAD + 30, 0, PAD + 30 + w, 0); grd.addColorStop(0, "#8EC5FF"); grd.addColorStop(1, "#6FAEF5");
+    g.fillStyle = grd; rr(g, PAD + 30, t, w, 44, 22); g.fill();
+    g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(m.head, PAD + 52, t + 23);
+    if (m.status) { g.fillStyle = C.muted; font(g, 24, 600); g.fillText(m.status, PAD + 30 + w + 20, t + 23); }
+  });
+  wrap(m.label, 24, 400, inW).forEach((l) => add(34, text(l, 24, 400, C.muted)));
+  add(10, () => {});
+  for (const grp of m.groups) {
+    add(34, text(grp.cat, 24, 700, "#7a8aa0"));
+    const { pos, h } = layoutChips(grp.names, PAD + 30, inW);
+    add(h + 14, (t) => pos.forEach((c) => {
+      g.fillStyle = C.chip; rr(g, c.x, t + c.y, c.w, 42, 21); g.fill();
+      g.strokeStyle = C.chipLine; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = C.text; font(g, 26, 500); g.textBaseline = "middle"; g.fillText(c.n, c.x + 18, t + c.y + 22);
+    }));
+  }
+  if (!m.groups.length) add(44, text("只有固定費用", 26, 400, C.muted));
+  add(12, () => {});
+  for (const [label, n] of m.rows) {
+    add(46, (t) => {
+      const credit = n < 0;
+      font(g, 26, credit ? 700 : 400); g.fillStyle = credit ? C.pink : C.text; g.textBaseline = "middle";
+      g.fillText(label, PAD + 30, t + 22);
+      font(g, 28, 600, true); g.textAlign = "right"; g.fillText(String(n < 0 ? "−" + -n : n), W - PAD - 30, t + 22); g.textAlign = "left";
+      g.strokeStyle = "#dcebff"; g.lineWidth = 1.5; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(PAD + 30, t + 45); g.lineTo(W - PAD - 30, t + 45); g.stroke(); g.setLineDash([]);
+    });
+  }
+  add(84, (t) => {
+    g.fillStyle = C.total; rr(g, PAD + 30, t + 14, inW, 66, 20); g.fill();
+    g.textBaseline = "middle";
+    font(g, 26, 400); g.fillStyle = C.text; g.fillText("合計", PAD + 56, t + 48);
+    font(g, 38, 900, true); g.fillStyle = C.deep; g.fillText(String(m.total), PAD + 116, t + 47);
+    font(g, 26, 400); g.fillStyle = C.text; g.fillText("每人", PAD + 400, t + 48);
+    font(g, 38, 900, true); g.fillStyle = C.deep; g.fillText(String(m.perPerson), PAD + 460, t + 47);
+  });
+  add(40, (t) => { font(g, 22, 400); g.fillStyle = C.muted; g.textBaseline = "alphabetic"; g.fillText("價格以現場為準。", PAD + 30, t + 22); });
+
+  const H = Math.ceil(y + PAD);
+  canvas.width = W; canvas.height = H; // resizing resets the context state
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#fff"; rr(g, PAD, PAD - 20, IN, H - PAD * 2 + 40, 36); g.fill();
+  g.strokeStyle = C.border; g.lineWidth = 3; g.stroke();
+  steps.forEach((s) => s(0));
+  return { width: W, height: H };
+};
+
+const toBlob = (canvas) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("toBlob"))), "image/png"));
+
+export async function renderBlob(model) {
+  const canvas = document.createElement("canvas");
+  drawCard(canvas, model);
+  return toBlob(canvas);
+}
+export const fileName = (m) => `聚餐圖卡-${m.when.replace(/[／/:：\s（）]/g, "").slice(0, 16) || "card"}.png`;
+
+export async function copyImage(blob) {
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+}
+export function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+export const canCopy = () => !!(navigator.clipboard && window.ClipboardItem);
+export const canShareFile = (blob, name) => { try { return !!navigator.canShare?.({ files: [new File([blob], name, { type: "image/png" })] }); } catch { return false; } };
+export const shareFile = (blob, name) => navigator.share({ files: [new File([blob], name, { type: "image/png" })] });

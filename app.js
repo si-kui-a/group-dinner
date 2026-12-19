@@ -100,6 +100,31 @@ const roster = () => {
   const others = people.filter((p) => p.nick && p.nick !== mine);
   return mine ? [...others, { ...me, nick: mine }] : others;
 };
+
+let shareCtx = { slots: [], plans: [] };
+const share = { slot: 0, plan: 0, nicks: false };
+const shareModel = () => {
+  const p = shareCtx.plans[share.plan], sl = shareCtx.slots[share.slot];
+  if (!p || !sl) return null;
+  const st = STATUS[p.status] || STATUS.none;
+  return cardModel(sl, p, { showNicks: share.nicks, floorName: FLOOR_NAME[p.floor], earlyLabel: EARLY_LABEL, statusText: st[1] + (p.over && p.status !== "ok" ? ` +$${p.over}` : "") });
+};
+function paintSharePreview() {
+  const cv = document.getElementById("scPreview"), m = shareModel();
+  if (cv && m) drawCard(cv, m);
+}
+async function shareAction(act) {
+  const msg = document.getElementById("scMsg"), m = shareModel();
+  if (!m) return;
+  const say = (t) => msg && (msg.textContent = t);
+  try {
+    const blob = await renderBlob(m), name = fileName(m);
+    if (act === "copy") { await copyImage(blob); say("已複製圖片，可直接貼上。"); }
+    else if (act === "share") { if (canShareFile(blob, name)) await shareFile(blob, name); else { download(blob, name); say("此裝置不支援直接分享，已改為下載。"); } }
+    else { download(blob, name); say("已下載圖片。"); }
+  } catch (e) { if (e?.name !== "AbortError") say("無法完成，請改用「下載圖片」。"); }
+}
+
 function renderResults() {
   const named = roster();
   const rows = availability(named, dates);
@@ -155,6 +180,26 @@ function renderResults() {
     ? `<h3>最期望的日期</h3><p>${prefList.map(([d, c]) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）♡ ${c}`).map(esc).join("・")}</p>`
     : "";
 
+  // Share card: the picks live in module state so the 3-second re-render keeps them.
+  const rawWho = (nick) => nick + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
+  shareCtx = {
+    slots: slots5.map((x) => ({ text: when(x), lostHeads: x.lostHeads, total, nicks: x.blocked.filter(validNick).map(rawWho), notEarly: x.notEarly.filter(validNick).map(rawWho) })),
+    plans: example ? [] : plans5,
+  };
+  share.slot = Math.min(share.slot, Math.max(0, shareCtx.slots.length - 1));
+  share.plan = Math.min(share.plan, Math.max(0, shareCtx.plans.length - 1));
+  const opt = (list, cur, label) => list.map((x, i) => `<option value="${i}"${i === cur ? " selected" : ""}>${esc(label(x, i))}</option>`).join("");
+  const shareBox = shareCtx.slots.length && shareCtx.plans.length
+    ? `<h3>分享圖卡</h3>
+    <div class="sc-box">
+      <label>日期時段 <select data-sc="slot">${opt(shareCtx.slots, share.slot, (x, i) => `${i + 1}. ${x.text}`)}</select></label>
+      <label>方案 <select data-sc="plan">${opt(shareCtx.plans, share.plan, (p, i) => `${i + 1}. ${FLOOR_NAME[p.floor]}・合計 ${p.total}`)}</select></label>
+      <label class="sc-check"><input type="checkbox" data-sc="nicks"${share.nicks ? " checked" : ""}> 圖卡顯示暱稱（預設不顯示）</label>
+      <div class="chips"><button type="button" class="chip" data-sc-act="copy"${canCopy() ? "" : " disabled"}>複製圖片</button><button type="button" class="chip" data-sc-act="download">下載圖片</button>${navigator.share ? '<button type="button" class="chip" data-sc-act="share">分享</button>' : ""}</div>
+      <p class="note-grey" id="scMsg"></p>
+      <canvas id="scPreview" class="sc-preview" aria-label="分享圖卡預覽"></canvas>
+    </div>`
+    : "";
   setHtmlKeepOpen($("results"), `
     <h3>參與者（${total}）</h3>
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
@@ -182,7 +227,10 @@ function renderResults() {
     ${!plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
     <div class="top5">${plans5.map(top5Card).join("")}</div>
+    ${shareBox}
     <p class="note">價格以現場為準。</p>`);
+
+  paintSharePreview();
 
   const count = (id) => named.reduce((s, p) => s + (p.dishes?.includes(id) ? heads(p) : 0), 0);
   const top = Math.max(1, ...MENU.map((m) => count(m.id)));
@@ -254,9 +302,17 @@ const saveCfg = async () => {
 };
 
 // ---- events ----
+document.addEventListener("change", (e) => {
+  const k = e.target.dataset?.sc;
+  if (!k) return;
+  if (k === "nicks") share.nicks = e.target.checked;
+  else share[k] = +e.target.value;
+  paintSharePreview();
+});
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "submit") return;
+  if (b.dataset.scAct) return shareAction(b.dataset.scAct);
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
     else top5Cfg.early = b.dataset.top === "early";
