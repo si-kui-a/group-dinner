@@ -61,12 +61,15 @@ test("top5Card folds dishes past 6, shows diff vs #1, marks credit, lines sum to
   const big = plans.find((p) => p.items.length > 6);
   assert.ok(big, "need a plan with more than 6 dishes");
   const html = top5Card(big, 1, plans);
-  const shown = html.split('<details class="dish-fold">')[0].split('<span class="tag">').length - 1;
-  assert.equal(shown, 6);
-  assert.match(html, /class="cat-name">/);
-  assert.equal(html.split('<span class="tag">').length - 1, big.items.length);
+  const [before, after] = html.split('<details class="dish-fold">');
+  assert.equal(before.split('<span class="tag">').length - 1, 6, "collapsed preview = 6 flat pills");
+  assert.doesNotMatch(before, /cat-name/, "no category headings in the preview");
+  const cats = [...after.matchAll(/class="cat-name">([^<]+)</g)].map((x) => x[1]);
+  assert.ok(cats.length > 0);
+  assert.equal(new Set(cats).size, cats.length, "each category heading appears once");
+  assert.equal(after.split('<span class="tag">').length - 1, big.items.length, "expanded menu lists every dish");
   assert.ok(html.includes(`+${big.items.length - 6} 道 • 展開完整菜單`));
-  assert.match(top5Card(plans[1], 1, plans), /class="top-diff">與 #1/);
+  assert.match(top5Card(plans[1], 1, plans), /class="top-diff" title="[^"]*">與 #1：/);
   assert.doesNotMatch(top5Card(plans[0], 0, plans), /top-diff/);
   assert.match(html, /fee-sep/);
   for (const p of plans) {

@@ -286,3 +286,17 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .sc-box select { min-height: 40px; border-radius: 12px; border: 2px solid #CFE3FF; padding: 0 .6rem; font: inherit; color: inherit; background: #fff; }
 .sc-box .sc-check { display: flex; align-items: center; gap: .4rem; }
 .sc-preview { width: 100%; height: auto; border-radius: 16px; border: 2px solid #CFE3FF; background: #fff; }
+
+
+/* Top 5 restructure: flex column card, collapsed menu preview, aligned fee/total columns */
+.top5 { padding: 8px 4px 4px; overflow: visible; align-items: stretch; }
+.top-card { display: flex; flex-direction: column; min-width: 0; }
+.top-card .top-head { padding-top: 2px; line-height: 1.4; }
+.top-card .top-diff { margin: .2rem 0 .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-card table { margin-top: auto; }
+.top-card .dish-wrap { margin: .2rem 0 .4rem; }
+.top-card .dish-wrap .dish-fold { margin: .3rem 0 0; }
+.top-card .dish-wrap:has(details[open]) .dish-preview { display: none; }
+.top-card .total { display: grid; grid-template-columns: 1fr auto; gap: .15rem 1rem; align-items: baseline; }
+.top-card .total span { display: contents; }
+.top-card .total span b { text-align: right; font-variant-numeric: tabular-nums; }

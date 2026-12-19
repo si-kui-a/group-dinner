@@ -28,18 +28,22 @@ export const topDiff = (p, first) => {
   const gone = first.items.filter((m) => !has.has(m.id)).map((m) => m.name);
   const added = p.items.filter((m) => !had.has(m.id)).map((m) => m.name);
   const where = p.floor !== first.floor || p.early !== first.early ? `場地／時段改為 ${FLOOR_NAME[p.floor]} • ${p.early ? EARLY_LABEL : "原價"}` : "";
-  const quote = (a) => a.slice(0, 2).map((n) => `「${esc(n)}」`).join("") + (a.length > 2 ? ` 等 ${a.length} 道` : "");
+  const quote = (a) => `${esc(a[0])}${a.length > 1 ? ` 等 ${a.length} 道` : ""}`;
   const parts = [where, gone.length ? `少 ${quote(gone)}` : "", added.length ? `多 ${quote(added)}` : ""].filter(Boolean);
-  return `<p class="top-diff">與 #1 ${parts.length ? "相比：" + parts.join("；") : "餐點與設定相同"}</p>`;
+  // Short one-liner; CSS keeps it to a single line with an ellipsis, title carries the full text.
+  const text = parts.length ? parts.join("；") : "餐點與設定相同";
+  return `<p class="top-diff" title="${esc(text)}">與 #1：${text}</p>`;
 };
 export const top5Card = (p, i, all) => {
   const [cls, text] = STATUS[p.status];
   const tag = p.status === "near" || p.status === "over" ? `${text} +$${p.over}` : text;
   const sorted = [...new Set(p.items.map((m) => m.cat || "其他"))].flatMap((c) => p.items.filter((m) => (m.cat || "其他") === c));
-  const head = byCat(sorted.slice(0, TOP_SHOWN), p);
-  const rest = sorted.slice(TOP_SHOWN);
-  const fold = rest.length ? `<details class="dish-fold"><summary><span class="when-closed">+${rest.length} 道 • 展開完整菜單</span><span class="when-open">收合</span></summary>${byCat(rest, p)}</details>` : "";
-  const chips = p.items.length ? `${head}${fold}` : '<div class="chips"><span class="empty">只有固定費用</span></div>';
+  // Collapsed: first 6 pills, flat (no headings). Expanded: the WHOLE menu grouped once per category,
+  // so a category that straddles the cut-off never gets two headings; CSS hides the flat preview when open.
+  const rest = sorted.length - TOP_SHOWN;
+  const preview = `<div class="chips dish-preview">${sorted.slice(0, TOP_SHOWN).map(pill(p)).join("")}</div>`;
+  const full = `<details class="dish-fold"><summary><span class="when-closed">${rest > 0 ? `+${rest} 道 • ` : ""}展開完整菜單</span><span class="when-open">收合</span></summary>${byCat(sorted, p)}</details>`;
+  const chips = p.items.length ? `<div class="dish-wrap">${preview}${full}</div>` : '<div class="chips"><span class="empty">只有固定費用</span></div>';
   const range = p.lo == null ? "" : `區間 ${p.lo}–${p.hi}`;
   const row = (label, n) => `<tr><td>${label}</td><td class="num">${n}</td></tr>`;
   return `<div class="top-card${i === 0 ? " first" : ""}"><div class="top-head"><span class="rank">#${i + 1}</span><span class="pill-title">${FLOOR_NAME[p.floor]} • ${p.early ? EARLY_LABEL : "原價"}</span><span class="st ${cls}">${tag}</span></div>
