@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MENU } from "../menu-data.js";
 import { topPlans } from "../core.js";
-import { top5Card, esc, planCard } from "../view.js";
+import { top5Card, esc, planCard, validNick } from "../view.js";
 
 const people = [{ nick: "a", budget: 1500, hours: 3, early: true, floor: "2", dishes: MENU.slice(0, 2).map((m) => m.id) }];
 
@@ -23,4 +23,20 @@ test("plan card folds dishes beyond the first 5 and keeps hostess notes out of t
   assert.match(html, /其餘 3 項餐點/);
   assert.match(html, /<details class="fee-note">/);
   assert.equal(planCard(mk(5), false).includes("dish-fold"), false);
+});
+
+test("validNick drops empty names and a bare 0", () => {
+  assert.deepEqual(["", " ", "0", null, "小明", "A0"].filter(validNick), ["小明", "A0"]);
+});
+
+test("runner-up combos are collapsed with a diff pill row and a full-menu toggle", () => {
+  const it = (n) => ({ name: n, votes: 1, line: 100 });
+  const base = { floor: "1", early: false, n: 2, cap: 500, earlyCount: 2, hours: 3, roomRate: 0, roomName: "座位", roomRaw: 0, headRaw: 0, hostessRaw: 0, hostessUnits: 0, fee: 0, credit: 0, total: 200, perPerson: 100, picked: [], skipped: [], voted: [], itemsSum: 0, head: 0 };
+  const combos = [{ items: [it("A"), it("B")], votes: 3, total: 200, perPerson: 100 }, { items: ["A", "C", "D", "E", "F", "G", "H", "I"].map(it), votes: 2, total: 300, perPerson: 150 }];
+  const html = planCard({ r: { ...base, combos }, l: null }, false);
+  assert.match(html, /第 2 組/);
+  assert.match(html, /展開完整菜單（8 項）/);
+  assert.match(html, /差異/);
+  assert.doesNotMatch(html, /<details class="dish-fold" open/);
+  assert.equal((html.match(/<span class="tag">/g) || []).length, 6 + 8);
 });

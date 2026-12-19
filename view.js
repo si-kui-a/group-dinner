@@ -3,6 +3,8 @@
 import { rawLine, FLOOR_NAME, EARLY_LABEL } from "./core.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Empty names and a bare "0" are leftovers of bad rows; never render them as people.
+export const validNick = (n) => { const t = String(n ?? "").trim(); return t !== "" && t !== "0"; };
 // Results are re-rendered on every poll; keep each <details> as the user left it.
 export function setHtmlKeepOpen(el, html) {
   const was = [...el.querySelectorAll("details")].map((d) => d.open);
@@ -26,8 +28,17 @@ export const top5Card = (p, i) => {
 export const planCard = ({ r, l }, viewEarly) => {
   const diff = viewEarly && l ? l.perPerson - r.perPerson : 0;
   const saveTag = !viewEarly ? "" : diff > 0 ? `<span class="save">省 ${diff} / 人</span>` : '<span class="note-grey">半價只限餐點</span>';
-  const alt = r.combos.slice(1).map((c, i) => `<li>第 ${i + 2} 組：${c.items.map((m) => esc(m.name)).join("、")}（♡ ${c.votes}・合計 ${c.total}・每人 ${c.perPerson}）</li>`).join("");
-  const alts = alt ? `<p class="note">其他高票組合（同樣符合預算中位數）</p><ul>${alt}</ul>` : "";
+  // Runner-up combos: collapsed by default; the pill row shows what differs from #1 (or the first 6 dishes).
+  const topNames = new Set((r.combos[0]?.items || []).map((m) => m.name));
+  const alt = r.combos.slice(1).map((c, i) => {
+    const diff = c.items.filter((m) => !topNames.has(m.name));
+    const pills = (diff.length ? diff : c.items).slice(0, 6);
+    const label = diff.length ? "差異" : "精選前 6 道";
+    return `<li class="combo"><div class="combo-head"><span class="rank">第 ${i + 2} 組</span><span class="hv"><span aria-hidden="true">♡</span>${c.votes}</span><span class="combo-sum">合計 <b>${c.total}</b>・每人 <b>${c.perPerson}</b></span></div>
+      <div class="chips"><span class="note-grey">${label}</span>${pills.map((m) => `<span class="tag">${esc(m.name)}</span>`).join("")}</div>
+      <details class="dish-fold"><summary><span class="when-closed">展開完整菜單（${c.items.length} 項）</span><span class="when-open">收合</span></summary><div class="chips">${c.items.map((m) => `<span class="tag">${esc(m.name)}</span>`).join("")}</div></details></li>`;
+  }).join("");
+  const alts = alt ? `<p class="note">其他高票組合（同樣符合預算中位數）</p><ul class="combos">${alt}</ul>` : "";
   // Dish rows: grid (name | heart+votes | amount). First 5 stay visible, the rest fold into <details>.
   const dishRow = (m, cls = "") => `<div class="dish-row${cls}"><span class="dn">${esc(m.name)}${cls ? (r.cap == null ? "（尚無預算）" : "（超出預算）") : ""}</span><span class="hv" title="${m.votes} 票"><span aria-hidden="true">♡</span>${m.votes}</span><span class="amt">${rawLine(m, r.early)}</span></div>`;
   // Over-budget dishes stay listed with their price; the extra cost and per-person figure are shown in red.
@@ -38,7 +49,7 @@ export const planCard = ({ r, l }, viewEarly) => {
   const restDishes = r.picked.slice(5).map((m) => dishRow(m)).join("") + r.skipped.map((m) => dishRow(m, " over-row")).join("");
   const restCount = Math.max(0, r.picked.length - 5) + r.skipped.length;
   const dishes = `<div class="dish-list">${r.picked.slice(0, 5).map((m) => dishRow(m)).join("")}${restCount ? `<details class="dish-fold"><summary><span class="when-closed">其餘 ${restCount} 項餐點・展開全部</span><span class="when-open">收合餐點</span></summary>${restDishes}</details>` : ""}</div>`;
-  const skip = r.skipped.length ? `<p class="over">全部列入：合計 <b>${allTotal}</b>・每人 <b>${Math.ceil(allTotal / r.n)}</b>${r.cap == null ? "；還沒有人填預算，無法判斷是否超出" : `，超出預算中位數 ${allTotal - r.cap * r.n}（${Math.ceil(allTotal / r.n) - r.cap} / 人）`}</p>` : "";
+  const skip = r.skipped.length ? `<div class="over"><span class="over-main">全部列入：合計 <b>${allTotal}</b>・每人 <b>${Math.ceil(allTotal / r.n)}</b></span><span class="over-sub">${r.cap == null ? "還沒有人填預算，無法判斷是否超出" : `超出預算中位數 ${allTotal - r.cap * r.n}（${Math.ceil(allTotal / r.n) - r.cap} / 人）`}</span></div>` : "";
   const over = r.overBudget ? `<p class="over">固定費用（包廂、人頭、公關）已超過人均中位數，請調高預算或換樓層。</p>` : "";
   const lateOnes = r.early && r.earlyCount < r.n ? `<p class="warn">有 ${r.n - r.earlyCount} 人未勾選接受 20:00 前完食，此方案需他們在 20:00 前吃完。</p>` : "";
   const head = `人頭費 200×${r.n}`;
