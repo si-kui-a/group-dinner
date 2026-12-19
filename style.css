@@ -128,7 +128,7 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 .card .meta { font-size: .8rem; color: var(--text-muted); }
 .card td { border-bottom: 1px dashed #dcebff; }
 .card td.num { font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; }
-.total { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .6rem 0 .2rem; padding: .5rem .9rem; border-radius: 14px; background: #f2f8ff; }
+.total { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .6rem 0 .2rem; padding: .5rem .9rem; border-radius: 14px; background: #EEF6FF; font-variant-numeric: tabular-nums; }
 .total b { font-size: 1.3rem; color: var(--blue-deep); font-variant-numeric: tabular-nums; }
 .over { display: flex; flex-direction: column; gap: 2px; margin: .6rem 0; padding: 12px 14px; background: #FFF2F7; border: 1.5px solid #FFD1E3; border-radius: 16px; color: #A84D70; }
 .over-main { font-weight: 700; }
@@ -151,12 +151,12 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 .save{background:var(--pink-soft);color:var(--pink-deep);border-radius:var(--radius-pill);padding:4px 12px;font-weight:600;font-size:.9rem}
 .note-grey{color:var(--text-muted);font-size:.85rem;margin:4px 0}
 .top5{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.top-card{border:1px solid var(--blue-border);border-radius:var(--radius-card);padding:14px;background:#fff}
-.top-card.first{border:2px solid var(--blue-main);box-shadow:0 0 12px rgba(142,197,255,.5)}
+.top-card{border:1.5px solid #CFE3FF;border-radius:22px;padding:14px;background:#fff}
+.top-card.first{border:1.5px solid #CFE3FF;box-shadow:0 0 16px rgba(180,215,255,.45)}
 .top-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rank{background:var(--blue-light);color:var(--blue-deep);border-radius:var(--radius-pill);padding:2px 10px;font-weight:700}
 .st{border-radius:var(--radius-pill);padding:2px 10px;font-size:.85rem;font-weight:600}
-.st-ok{background:#dff7ee;color:#2f8f6b}
+.st-ok{background:#e6f6f1;color:#3f8f78}
 .st-near{background:var(--pink-soft);color:var(--pink-deep)}
 .st-over{background:#ffd9e6;color:#c2386f;border:1px solid var(--pink-deep)}
 .over-row td, .st-over, .st-near { color: #d00000; }
@@ -268,3 +268,13 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .st-miss { background: #EAF3FF; color: #4A82C4; border: 1px solid #B8DAFF; }
 #results .chips { flex-wrap: wrap; gap: 6px; }
 #results .chips .tag { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Top 5 cards: folded dishes, fee layering, toggle row */
+.top-diff { margin: .2rem 0 .4rem; font-size: .85rem; color: #6b7f99; }
+.top-card .dish-fold { margin: .2rem 0 .4rem; }
+.top-card .dish-fold .chips { margin-top: .4rem; }
+.top-card tr.fee-sep td { padding: 0; border-bottom: 1px solid #e4efff; height: 6px; }
+.top-card .credit-pill { display: inline-block; padding: 0 .6rem; border-radius: 999px; background: #fdeaf1; color: #C25E83; }
+.top-card td.num { font-variant-numeric: tabular-nums; }
+.chips:has([data-top]) { flex-wrap: wrap; gap: 8px; }
+.chips:has([data-top]) .chip { min-height: 40px; border-radius: 999px; }

@@ -13,16 +13,32 @@ export function setHtmlKeepOpen(el, html) {
 }
 export const planName =(r) => `${r.floor === "1" ? "1F 舞廳" : "2F KTV"} • ${r.early ? EARLY_LABEL : "原價"}`;
 export const STATUS = { ok: ["st-ok", "符合區間"], near: ["st-near", "微超標"], over: ["st-over", "超標"], none: ["st-none", "無預算資料"] };
-export const top5Card = (p, i) => {
+const TOP_SHOWN = 6;
+const pill = (p) => (m) => `<span class="tag">${esc(m.name)}${p.early && m.kind === "food" ? " ½" : ""}</span>`;
+// One line saying how this card differs from #1, so cards do not read as copies.
+export const topDiff = (p, first) => {
+  if (!first || first === p) return "";
+  const had = new Set(first.items.map((m) => m.id));
+  const has = new Set(p.items.map((m) => m.id));
+  const gone = first.items.filter((m) => !has.has(m.id)).map((m) => m.name);
+  const added = p.items.filter((m) => !had.has(m.id)).map((m) => m.name);
+  const where = p.floor !== first.floor || p.early !== first.early ? `場地／時段改為 ${FLOOR_NAME[p.floor]} • ${p.early ? EARLY_LABEL : "原價"}` : "";
+  const quote = (a) => a.slice(0, 2).map((n) => `「${esc(n)}」`).join("") + (a.length > 2 ? ` 等 ${a.length} 道` : "");
+  const parts = [where, gone.length ? `少 ${quote(gone)}` : "", added.length ? `多 ${quote(added)}` : ""].filter(Boolean);
+  return `<p class="top-diff">與 #1 ${parts.length ? "相比：" + parts.join("；") : "餐點與設定相同"}</p>`;
+};
+export const top5Card = (p, i, all) => {
   const [cls, text] = STATUS[p.status];
   const tag = p.status === "near" || p.status === "over" ? `${text} +$${p.over}` : text;
-  const chips = p.items.length
-    ? p.items.map((m) => `<span class="tag">${esc(m.name)}${p.early && m.kind === "food" ? " ½" : ""}</span>`).join("")
-    : '<span class="empty">只有固定費用</span>';
+  const head = p.items.slice(0, TOP_SHOWN).map(pill(p)).join("");
+  const rest = p.items.slice(TOP_SHOWN);
+  const fold = rest.length ? `<details class="dish-fold"><summary><span class="when-closed">+${rest.length} 道 • 展開完整菜單</span><span class="when-open">收合</span></summary><div class="chips">${rest.map(pill(p)).join("")}</div></details>` : "";
+  const chips = p.items.length ? `<div class="chips">${head}</div>${fold}` : '<div class="chips"><span class="empty">只有固定費用</span></div>';
   const range = p.lo == null ? "" : `區間 ${p.lo}–${p.hi}`;
+  const row = (label, n) => `<tr><td>${label}</td><td class="num">${n}</td></tr>`;
   return `<div class="top-card${i === 0 ? " first" : ""}"><div class="top-head"><span class="rank">#${i + 1}</span><span class="pill-title">${FLOOR_NAME[p.floor]} • ${p.early ? EARLY_LABEL : "原價"}</span><span class="st ${cls}">${tag}</span></div>
-    <p class="note">${esc(p.label)}${range ? `・${range}` : ""}</p><div class="chips">${chips}</div>
-    <table><tr><td>包廂／座位（計 ${p.hours} 小時）</td><td class="num">${p.roomRaw}</td></tr><tr><td>人頭費（每人入場收一次）</td><td class="num">${p.headRaw}</td></tr><tr><td>公關（${p.hostessUnits} ${p.floor === "1" ? "× 10 分鐘" : "鐘"}${p.floor === "2" ? "；最低節數待確認" : ""}）</td><td class="num">${p.hostessRaw}</td></tr><tr><td>餐點</td><td class="num">${p.foodRaw}</td></tr><tr><td>酒水</td><td class="num">${p.drinkRaw}</td></tr><tr><td>服務費 10%</td><td class="num">${p.fee}</td></tr>${p.credit ? `<tr><td>人頭費抵餐飲</td><td class="num">−${p.credit}</td></tr>` : ""}</table>
+    <p class="note">${esc(p.label)}${range ? `・${range}` : ""}</p>${topDiff(p, all && all[0])}${chips}
+    <table>${row(`包廂／座位（計 ${p.hours} 小時）`, p.roomRaw)}${row("人頭費（每人入場收一次）", p.headRaw)}${row(`公關（${p.hostessUnits} ${p.floor === "1" ? "× 10 分鐘" : "鐘"}${p.floor === "2" ? "；最低節數待確認" : ""}）`, p.hostessRaw)}<tr class="fee-sep"><td colspan="2"></td></tr>${row("餐點", p.foodRaw)}${row("酒水", p.drinkRaw)}${row("服務費 10%", p.fee)}${p.credit ? row('<span class="credit-pill">人頭費抵餐飲</span>', `<span class="credit-pill">−${p.credit}</span>`) : ""}</table>
     <div class="total"><span>合計 <b>${p.total}</b></span><span>每人 <b>${p.perPerson}</b></span></div></div>`;
 };
 export const planCard = ({ r, l }, viewEarly) => {
