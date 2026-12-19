@@ -16,6 +16,7 @@ let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
 // Set only after the final submit succeeded; this nick can no longer be edited from this browser.
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
+let top5Cfg = { hostess: 0, early: false }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
 let viewEarly = false; // UI-only (never saved): which 20:00 slot the floor cards show
 let timer = null;
 const locked = () => !!finalNick && me.nick.trim() === finalNick;
@@ -74,10 +75,10 @@ function renderStay() {
   $("stayPick").innerHTML = [1, 2, 3].map((h) => chip(`${h} 小時${h === CAP_HOURS ? "以上" : ""}`, me.hours === h).replace("<button", `<button data-stay="${h}"`)).join("");
 }
 const dishRow = (m) => `<div class="dish" data-row="${m.id}"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)}</label><span class="votes" data-votes="${m.id}"></span><span class="price">${shownPrice(m)}</span></div>`;
-function group(items, withKind) {
+function group(items, head) {
   let cat = "", html = "";
   for (const m of items) {
-    const c = withKind ? `${m.kind === "food" ? "餐點" : "酒水"}・${m.cat}` : m.cat;
+    const c = head ? head(m) : m.cat;
     if (c !== cat) html += `<div class="cat">${esc((cat = c))}</div>`;
     html += dishRow(m);
   }
@@ -85,10 +86,11 @@ function group(items, withKind) {
 }
 function renderMenu() {
   const food = MENU.filter((x) => x.floor === "all");
-  const drinks = (f) => MENU.filter((x) => x.floor === f);
+  // One drinks block for both floors: shared items first, then each floor's own (tagged by floor).
+  const drinks = ["all", "2", "1"].flatMap((f) => MENU.filter((x) => x.kind !== "food" && x.floor === f));
   $("menu").innerHTML =
     `<details open><summary><b>餐點（1F、2F 共用）</b></summary>${group(food)}</details>` +
-    ["2", "1"].map((f) => `<details><summary><b>${FLOOR_NAME[f]} 酒水</b></summary>${group(drinks(f))}</details>`).join("");
+    `<details><summary><b>酒水（1F、2F）</b></summary>${group(drinks, (m) => `${m.floor === "all" ? "共通" : FLOOR_NAME[m.floor]}・${m.cat}`)}</details>`;
 }
 
 // ---- results (re-rendered on every poll) ----
@@ -137,7 +139,7 @@ function renderResults() {
   // No voters -> show a labelled example so the Top 5 area is never blank.
   const example = !named.length;
   const planPeople = example ? [{ nick: "範例", budget: 1500, hours: 3, early: true, floor: "2", dishes: MENU.slice(0, 3).map((m) => m.id) }] : named;
-  const plans5 = topPlans(planPeople, MENU, cfg, 5);
+  const plans5 = topPlans(planPeople, MENU, { ...cfg, hostess: top5Cfg.hostess }, 99).filter((p) => p.early === top5Cfg.early).slice(0, 5);
 
   const tally = {};
   named.forEach((p) => (p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
@@ -165,7 +167,12 @@ function renderResults() {
     <p class="note-grey">早鳥僅餐點半價；2F 包廂只算 1 小時；上方推薦與前五組只列 20:00 前入場的時段。</p>
     ${floorCards.length ? floorCards.map((x) => planCardOf(x, viewEarly)).join("") : '<p class="empty">尚無人填寫</p>'}
     <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
-    <p class="note-grey">與上方「公關 +1」「20:00 前／後入場」同一組設定；每組右上角標示是否落在預算中位數區間。</p>
+    <div class="chips">
+      ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", top5Cfg.hostess > 0).replace("<button", '<button data-top="hostess"')}
+      <span class="seg">${chip("20:00 後入場", !top5Cfg.early).replace("<button", '<button data-top="late"')}${chip("20:00 前入場（早鳥半價）", top5Cfg.early).replace("<button", '<button data-top="early"')}</span>
+    </div>
+    <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
+    ${!plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前入場）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
     <div class="top5">${plans5.map(top5Card).join("")}</div>
     <p class="note">價格以現場為準。</p>`;
@@ -243,6 +250,11 @@ const saveCfg = async () => {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "submit") return;
+  if (b.dataset.top) {
+    if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
+    else top5Cfg.early = b.dataset.top === "early";
+    return renderResults();
+  }
   if (b.dataset.view) {
     viewEarly = b.dataset.view === "early";
     return renderResults();
