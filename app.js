@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
@@ -202,7 +202,7 @@ async function poll() {
     const rows = await store.list();
     const c = rows.find((r) => r.nick === CONFIG_NICK);
     if (c) cfg = { ...cfg, ...c };
-    people = rows.filter((r) => r.nick !== CONFIG_NICK);
+    people = rows.filter((r) => r.nick !== CONFIG_NICK).map(normalizePerson);
     renderOffDate();
     renderResults();
     $("mode").textContent = store.mode === "local" ? "本機測試模式：資料只存在這個瀏覽器。" : "";
