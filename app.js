@@ -2,8 +2,10 @@ import { MENU } from "./menu-data.js";
 import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
+import { mountScrollFab } from "./scroll-fab.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
+mountScrollFab();
 const $ = (id) => document.getElementById(id);
 const FLOORS = [["1", "1F 舞廳"], ["2", "2F KTV"], ["any", "都可以"]];
 

@@ -313,3 +313,10 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .sc-box [data-sc-act=copy]::before { content: "⧉"; }
 .sc-box [data-sc-act=download]::before { content: "↓"; }
 .sc-box [data-sc-act=share]::before { content: "↗"; }
+
+/* Floating jump-to-top/bottom buttons */
+.scroll-fab { position: fixed; right: max(.75rem, env(safe-area-inset-right)); bottom: max(1.25rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: .5rem; z-index: 40; }
+.scroll-fab button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--pink-deep); background: rgba(255,255,255,.92); color: var(--pink-deep); font-size: 1.2rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(67,91,120,.18); }
+.scroll-fab button[hidden] { display: none; }
+.scroll-fab button:hover { background: var(--pink-soft); }
+.scroll-fab button:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; }
