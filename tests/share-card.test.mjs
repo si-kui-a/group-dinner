@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cardModel } from "../share-card.js";
+import { cardModel, BRIEF_MAX } from "../share-card.js";
 
 const item = (id, name, cat, kind = "food") => ({ id, name, cat, kind });
 const plan = {
@@ -27,4 +27,24 @@ test("attendance text and credit row", () => {
   assert.equal(m.attend, "3／4 人可");
   assert.deepEqual(m.rows.at(-1), ["人頭費抵餐飲", -100]);
   assert.equal(cardModel({ ...slot, lostHeads: 0 }, plan, { ...opts, showNicks: false }).attend, "全員可");
+});
+const many = { ...plan, items: Array.from({ length: 12 }, (_, i) => item("f" + i, "dish" + i, i < 6 ? "catA" : "catB")) };
+test("card lists both attending and blocked nicknames when shown, neither when hidden", () => {
+  const s = { ...slot, canNicks: ["amy", "bob"] };
+  const on = cardModel(s, plan, { ...opts, showNicks: true });
+  assert.ok(on.canNicks.includes("amy") && on.canNicks.includes("bob"));
+  assert.ok(on.nicks.includes(slot.nicks[0]));
+  const off = cardModel(s, plan, { ...opts, showNicks: false });
+  assert.equal(off.canNicks, ""); assert.ok(!JSON.stringify(off).includes("amy"));
+  assert.equal(cardModel(slot, plan, { ...opts, showNicks: true }).canNicks, "");
+});
+test("brief menu caps dishes with a +N pill; full keeps every category", () => {
+  const b = cardModel(slot, many, { ...opts, showNicks: false });
+  assert.equal(b.brief, true); assert.equal(b.more, 12 - BRIEF_MAX);
+  assert.equal(b.groups.length, 1); assert.equal(b.groups[0].names.length, BRIEF_MAX);
+  const f = cardModel(slot, many, { ...opts, showNicks: false, menu: "full" });
+  assert.equal(f.brief, false); assert.equal(f.more, 0);
+  assert.deepEqual(f.groups.map((g) => g.cat), ["catA", "catB"]);
+  const small = cardModel(slot, plan, { ...opts, showNicks: false });
+  assert.equal(small.more, 0); assert.equal(small.groups.length, 2);
 });
