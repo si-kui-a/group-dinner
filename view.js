@@ -22,23 +22,29 @@ export const planCard = ({ r, l }, viewEarly) => {
   const saveTag = !viewEarly ? "" : diff > 0 ? `<span class="save">省 ${diff} / 人</span>` : '<span class="note-grey">早鳥僅餐點半價</span>';
   const alt = r.combos.slice(1).map((c, i) => `<li>第 ${i + 2} 組：${c.items.map((m) => esc(m.name)).join("、")}（♡ ${c.votes}・合計 ${c.total}・每人 ${c.perPerson}）</li>`).join("");
   const alts = alt ? `<p class="note">其他高票組合（同樣符合預算中位數）</p><ul>${alt}</ul>` : "";
-  const rows = r.picked.map((m) => `<tr><td>${esc(m.name)}</td><td class="num" title="${m.votes} 票">♡ ${m.votes}</td><td class="num">${rawLine(m, r.early)}</td></tr>`).join("");
+  // Dish rows: grid (name | heart+votes | amount). First 5 stay visible, the rest fold into <details>.
+  const dishRow = (m, cls = "") => `<div class="dish-row${cls}"><span class="dn">${esc(m.name)}${cls ? "（超出預算）" : ""}</span><span class="hv" title="${m.votes} 票"><span aria-hidden="true">♡</span>${m.votes}</span><span class="amt">${rawLine(m, r.early)}</span></div>`;
   // Over-budget dishes stay listed with their price; the extra cost and per-person figure are shown in red.
   const allSum = r.voted.reduce((s, m) => s + m.line, 0);
   const allTotal = r.creditable
     ? r.total - Math.max(r.head, r.itemsSum) + Math.max(r.head, allSum)
     : r.total + allSum - r.itemsSum;
-  const skipRows = r.skipped.map((m) => `<tr class="over-row"><td>${esc(m.name)}（超出預算）</td><td class="num">♡ ${m.votes}</td><td class="num">${rawLine(m, r.early)}</td></tr>`).join("");
+  const restDishes = r.picked.slice(5).map((m) => dishRow(m)).join("") + r.skipped.map((m) => dishRow(m, " over-row")).join("");
+  const restCount = Math.max(0, r.picked.length - 5) + r.skipped.length;
+  const dishes = `<div class="dish-list">${r.picked.slice(0, 5).map((m) => dishRow(m)).join("")}${restCount ? `<details class="dish-fold"><summary><span class="when-closed">其餘 ${restCount} 項餐點・展開全部</span><span class="when-open">收合餐點</span></summary>${restDishes}</details>` : ""}</div>`;
   const skip = r.skipped.length ? `<p class="over">全部列入：合計 <b>${allTotal}</b>・每人 <b>${Math.ceil(allTotal / r.n)}</b>，超出預算中位數 ${allTotal - r.cap * r.n}（${Math.ceil(allTotal / r.n) - r.cap} / 人）</p>` : "";
   const over = r.overBudget ? `<p class="over">固定費用（包廂、人頭、公關）已超過人均中位數，請調高預算或換樓層。</p>` : "";
   const lateOnes = r.early && r.earlyCount < r.n ? `<p class="warn">有 ${r.n - r.earlyCount} 人未勾選接受 20:00 前入場，此方案需他們提早到。</p>` : "";
   const head = `人頭費 200×${r.n}`;
   const credit = r.credit ? `<tr><td>人頭費抵餐飲</td><td></td><td class="num">−${r.credit}</td></tr>` : "";
   const split = r.perPerson * r.n - r.total;
-  return `<div class="card"><div class="card-head"><b class="pill-title">${planName(r)}</b><span class="meta">${r.n} 人・預算中位數 ${r.cap ?? "—"}/人・${r.earlyCount}／${r.n} 人接受 20:00 前入場</span></div>
+  const hostNote = `<details class="fee-note"><summary>公關與人頭費說明</summary><div class="note-box">${r.floor === "1" ? "1F 必點公關，最低節數暫以 6 節（1 小時）計，另加的 +1 為額外 10 分鐘；" : r.hostessUnits ? "" : "未加；"}舞廳原話：「公關一小時6節 1560的。加人頭費一人220元。可以抵餐，公關小姐一個小時1560元。人頭費220 可以抵餐。」${r.floor === "2" ? "2F 公關最低節數【待確認】，目前不強制；" : "最低節數【待確認】，6 節為預設值，以現場為準；"}人頭費兩層樓皆依使用者確認視為可抵餐</div></details>`;
+  return `<div class="card plan-card"><div class="card-head"><b class="pill-title">${planName(r)}</b><span class="meta">${r.n} 人・預算中位數 ${r.cap ?? "—"}/人・${r.earlyCount}／${r.n} 人接受 20:00 前入場</span></div>
     <table><tr><td>${esc(r.roomName)}（${r.n} 人）每小時 ${r.roomRate} × ${r.hours} 小時<small class="hint">${r.floor === "1" ? "1F 為開放座位，座位費最多計 3 小時" : r.early ? "2F 20:00 前入場，包廂只計 1 小時" : "2F 包廂最多計 3 小時，此處用大家「最長可待」的中位數"}</small></td><td></td><td class="num">${r.roomRaw}</td></tr>
     <tr><td>${head}<small class="hint">入場每人收一次；${r.creditable ? "可抵餐飲，不足仍收" : "不可抵餐飲"}；官方資料未載明滯留時長，以現場為準</small></td><td></td><td class="num">${r.headRaw}</td></tr>
-    <tr><td>公關 ${r.hostessUnits} ${r.floor === "1" ? "× 10 分鐘（每 10 分鐘 260）" : "鐘（每鐘 1800）"}<small class="hint">${r.floor === "1" ? "1F 必點公關，最低節數暫以 6 節（1 小時）計，另加的 +1 為額外 10 分鐘；" : r.hostessUnits ? "" : "未加；"}舞廳原話：「公關一小時6節 1560的。加人頭費一人220元。可以抵餐，公關小姐一個小時1560元。人頭費220 可以抵餐。」${r.floor === "2" ? "2F 公關最低節數【待確認】，目前不強制；" : "最低節數【待確認】，6 節為預設值，以現場為準；"}人頭費兩層樓皆依使用者確認視為可抵餐</small></td><td></td><td class="num">${r.hostessRaw}</td></tr>${rows}${skipRows}<tr><td>服務費 10%<small class="hint">以上各列皆為未含服務費的原價；服務費依實際點選項目計（未列入的超預算品項不計）</small></td><td></td><td class="num">${r.fee}</td></tr>${credit}</table>
+    <tr><td>公關 ${r.hostessUnits} ${r.floor === "1" ? "× 10 分鐘（每 10 分鐘 260）" : "鐘（每鐘 1800）"}${hostNote}</td><td></td><td class="num">${r.hostessRaw}</td></tr></table>
+    ${dishes}
+    <table><tr><td>服務費 10%<small class="hint">以上各列皆為未含服務費的原價；服務費依實際點選項目計（未列入的超預算品項不計）</small></td><td></td><td class="num">${r.fee}</td></tr>${credit}</table>
     <div class="total"><span>合計 <b>${r.total}</b></span><span>每人 <b>${r.perPerson}</b></span>${saveTag}</div>
     <p class="note">均攤：合計 ${r.total} ÷ ${r.n} 人，無條件進位${split ? `，多收 ${split} 元` : "，剛好整除"}；服務費 10% 已單列，人頭費抵餐飲與合計皆為含服務費金額${r.creditable ? "。人頭費可抵餐飲，餐飲不足時仍收人頭費" : "。人頭費不可抵餐飲"}</p>${over}${lateOnes}${skip}${alts}</div>`;
 };

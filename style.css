@@ -230,3 +230,21 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
   .join-box .pw-wrap { flex-direction: column; }
   .join-box .pw-toggle { width: 100%; }
 }
+
+/* ---- plan card: white-angel hierarchy, dish grid, folded dish list, slim fee notes ---- */
+.card.plan-card { background: #FFFFFF; border: 1.5px solid #CFE3FF; border-radius: 24px; box-shadow: 0 10px 26px rgba(142, 197, 255, .18); }
+.plan-card .pill-title { background: linear-gradient(135deg, #8EC5FF, #6FAEF5); color: #fff; }
+.plan-card .card-head { justify-content: space-between; }
+.plan-card .meta { font-size: 12px; color: #6F89A8; flex-wrap: wrap; }
+.dish-row { display: grid; grid-template-columns: 1fr auto 72px; gap: 8px; align-items: center; padding: .3rem .3rem; border-bottom: 1px dashed #dcebff; font-size: .92rem; }
+.dish-row .hv { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; padding: 0 10px; border-radius: 999px; background: #F4F9FF; color: var(--blue-deep); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dish-row .amt { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dish-row.over-row, .dish-row.over-row .hv { color: #d00000; }
+.dish-fold { margin: .5rem 0 0; }
+.dish-fold > summary { list-style: none; display: inline-block; padding: 4px 16px; border: 1.5px solid #B8DAFF; border-radius: 999px; background: #fff; color: #4A82C4; font-size: .85rem; }
+.dish-fold > summary::-webkit-details-marker { display: none; }
+.dish-fold .when-open, .dish-fold[open] .when-closed { display: none; }
+.dish-fold[open] .when-open { display: inline; }
+.fee-note { margin: .2rem 0 0; font-size: 12px; }
+.fee-note > summary { font-weight: 500; font-size: 12px; }
+.note-box { margin-top: 4px; background: #F4F9FF; border-radius: 12px; padding: 8px 12px; font-size: 12px; color: #6F89A8; font-weight: 400; }
