@@ -130,7 +130,10 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 .card td.num { font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; }
 .total { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .6rem 0 .2rem; padding: .5rem .9rem; border-radius: 14px; background: #f2f8ff; }
 .total b { font-size: 1.3rem; color: var(--blue-deep); font-variant-numeric: tabular-nums; }
-.over { margin: .6rem 0; padding: 10px 14px; background: #fff2f7; border: 1.5px solid #ffd1e3; border-radius: 14px; color: #c25e83; }
+.over { display: flex; flex-direction: column; gap: 2px; margin: .6rem 0; padding: 12px 14px; background: #FFF2F7; border: 1.5px solid #FFD1E3; border-radius: 16px; color: #A84D70; }
+.over-main { font-weight: 700; }
+.over-main b, .over-sub { font-variant-numeric: tabular-nums; }
+.over-sub { font-size: .88rem; }
 #results .chip[data-cfg][aria-pressed=true] { box-shadow: 0 4px 10px rgba(91, 156, 230, .22); }
 @media (max-width: 600px) {
   main { padding: 1.6rem .6rem 3rem; }
@@ -156,7 +159,7 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 .st-ok{background:#dff7ee;color:#2f8f6b}
 .st-near{background:var(--pink-soft);color:var(--pink-deep)}
 .st-over{background:#ffd9e6;color:#c2386f;border:1px solid var(--pink-deep)}
-.over, .over b, .over-row td, .st-over, .st-near { color: #d00000; }
+.over-row td, .st-over, .st-near { color: #d00000; }
 .over-row td { text-decoration: none; }
 .top-card:has(.st-over) .total b { color: #d00000; }
 .st-none{background:#eef3f8;color:var(--text-muted)}
@@ -248,3 +251,20 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .fee-note { margin: .2rem 0 0; font-size: 12px; }
 .fee-note > summary { font-weight: 500; font-size: 12px; }
 .note-box { margin-top: 4px; background: #F4F9FF; border-radius: 12px; padding: 8px 12px; font-size: 12px; color: #6F89A8; font-weight: 400; }
+
+/* ---- result area: collapsed runner-up combos, two-line slot cards, wrapping floor tags ---- */
+.combos { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: 10px; }
+.combo { padding: 10px 12px; border: 1.5px solid #CFE3FF; border-radius: 16px; background: #fff; }
+.combo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.combo-head .hv { display: inline-flex; gap: 4px; padding: 0 10px; border-radius: 999px; background: #F4F9FF; color: var(--blue-deep); font-weight: 700; font-variant-numeric: tabular-nums; }
+.combo-sum { margin-left: auto; font-variant-numeric: tabular-nums; }
+.combo-sum b { color: var(--blue-deep); }
+.combo .dish-fold > summary { cursor: pointer; }
+.slots { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: 8px; }
+.slot { padding: 8px 12px; border: 1.5px solid #CFE3FF; border-radius: 14px; background: #fff; }
+.slot-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.slot-sub { margin-top: 2px; font-size: .85rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.st-all { background: #E6F8F1; color: #3f8f73; border: 1px solid #BFE9D8; }
+.st-miss { background: #EAF3FF; color: #4A82C4; border: 1px solid #B8DAFF; }
+#results .chips { flex-wrap: wrap; gap: 6px; }
+#results .chips .tag { max-width: 100%; overflow-wrap: anywhere; }
