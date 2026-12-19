@@ -91,6 +91,13 @@ export function isBlocked(p, date, slot) {
   return !!(p.offDates?.[date]?.includes(slot) || p.offWeek?.[weekdayOf(date)]?.includes(slot));
 }
 
+// How many of the dates have at least one slot marked "cannot" (fixed weekly marks included) and how many are untouched.
+// Untouched means available, so a person who only listed the days they CAN attend ends up with mostly "free" days.
+export function offSummary(p, dates) {
+  const marked = dates.filter((d) => SLOTS.some((s) => isBlocked(p, d, s.id))).length;
+  return { marked, free: dates.length - marked };
+}
+
 // For each date and slot: who cannot make it. Empty blocked = everyone can.
 export function availability(people, dates) {
   return dates.map((date) => ({

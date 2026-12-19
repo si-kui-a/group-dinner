@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
@@ -107,7 +107,15 @@ const roster = () => {
 const sc = createShare({ STATUS, FLOOR_NAME, EARLY_LABEL });
 const share = sc.share;
 
+// Pre-submit reminder: unmarked days count as available, which people often read the other way round.
+function renderOffHint() {
+  const { marked, free } = offSummary(me, dates);
+  const warn = marked > 0 && free > marked ? "若你其實只有少數日子能來，請把其他日子也標成「不行」。" : "";
+  $("offSummary").textContent = dates.length ? `你目前有 ${marked} 天標了不行，其餘 ${free} 天都算可以。${warn}` : "";
+}
+
 function renderResults() {
+  renderOffHint();
   const named = roster();
   const rows = availability(named, dates);
   const days = commonDays(rows);
