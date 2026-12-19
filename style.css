@@ -161,3 +161,28 @@ summary { cursor: pointer; color: var(--blue-deep); font-weight: 700; }
 .top-card:has(.st-over) .total b { color: #d00000; }
 .st-none{background:#eef3f8;color:var(--text-muted)}
 body.locked .chip[data-wd],body.locked .chip[data-pick],body.locked .chip[data-pref],body.locked .chip[data-floor],body.locked .chip[data-party],body.locked .chip[data-cosplay],body.locked #offSlots .chip{opacity:.6;cursor:not-allowed}
+
+/* Create-room form (index.html .create-form): white/blue inputs, 2-column grid, pill button. */
+input[type=password], input[type=date], input[type=datetime-local] { font: inherit; }
+.create-form input, .create-form input[type=password], .create-form input[type=date], .create-form input[type=datetime-local] {
+  width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 16px; background: #F5F9FF; border: 1.5px solid #CFE3FF;
+  padding: 10px 14px; color: #3D5675; font-family: inherit;
+}
+.create-form input:focus { outline: none; border-color: #8EC5FF; background: #FFFFFF; box-shadow: 0 0 0 4px rgba(142, 197, 255, .22); }
+.create-form { display: grid; grid-template-columns: 220px 1fr; gap: 14px 18px; align-items: center; }
+.create-form .frow { display: contents; margin: 0; }
+.create-form .ftxt { display: flex; flex-direction: column; gap: 2px; font-weight: 700; }
+.create-form .hint { font-weight: 400; font-size: .78rem; color: #7C95B3; }
+.create-form .create-btn {
+  grid-column: 2; justify-self: start; border: 0; border-radius: 999px; padding: 11px 26px; color: #fff; font-weight: 700;
+  background: linear-gradient(135deg, #9ECBFF 0%, #63A4F2 100%); box-shadow: 0 6px 16px rgba(99, 164, 242, .28);
+}
+.create-form .create-btn:hover { transform: translateY(-1px); }
+.join-hint { background: #F2F8FF; border: 1px dashed #B8DAFF; border-radius: 12px; padding: 10px 14px; }
+#mode, footer.note { text-align: center; font-size: 12.5px; color: #7C95B3; }
+@media (max-width: 639px) {
+  .create-form { grid-template-columns: 1fr; gap: 6px; }
+  .create-form .frow { display: block; }
+  .create-form .ftxt { margin: 8px 0 4px; }
+  .create-form .create-btn { grid-column: 1; margin-top: 12px; }
+}
