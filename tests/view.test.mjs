@@ -40,3 +40,9 @@ test("runner-up combos are collapsed with a diff pill row and a full-menu toggle
   assert.doesNotMatch(html, /<details class="dish-fold" open/);
   assert.equal((html.match(/<span class="tag">/g) || []).length, 6 + 8);
 });
+
+test("app.js counts each person's favourite date once", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(src, /new Set\(p\.prefDates \|\| \[\]\)\.forEach/);
+});
