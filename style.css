@@ -281,3 +281,8 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .top-card .cat-group { margin: .35rem 0 0; }
 .top-card .cat-name { display: block; font-size: .78rem; color: #7a8aa0; letter-spacing: .04em; }
 .top-card .cat-group .chips { margin: .15rem 0 0; }
+.sc-box { display: grid; gap: .5rem; }
+.sc-box label { display: grid; gap: .2rem; font-size: .85rem; color: var(--muted, #7a94b2); }
+.sc-box select { min-height: 40px; border-radius: 12px; border: 2px solid #CFE3FF; padding: 0 .6rem; font: inherit; color: inherit; background: #fff; }
+.sc-box .sc-check { display: flex; align-items: center; gap: .4rem; }
+.sc-preview { width: 100%; height: auto; border-radius: 16px; border: 2px solid #CFE3FF; background: #fff; }

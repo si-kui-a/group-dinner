@@ -1,6 +1,7 @@
 import { MENU } from "./menu-data.js";
 import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
+import { createShare } from "./share-card.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -100,6 +101,10 @@ const roster = () => {
   const others = people.filter((p) => p.nick && p.nick !== mine);
   return mine ? [...others, { ...me, nick: mine }] : others;
 };
+
+const sc = createShare({ STATUS, FLOOR_NAME, EARLY_LABEL });
+const share = sc.share;
+
 function renderResults() {
   const named = roster();
   const rows = availability(named, dates);
@@ -155,6 +160,7 @@ function renderResults() {
     ? `<h3>最期望的日期</h3><p>${prefList.map(([d, c]) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）♡ ${c}`).map(esc).join("・")}</p>`
     : "";
 
+  const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
   setHtmlKeepOpen($("results"), `
     <h3>參與者（${total}）</h3>
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
@@ -182,7 +188,10 @@ function renderResults() {
     ${!plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
     <div class="top5">${plans5.map(top5Card).join("")}</div>
+    ${shareBox}
     <p class="note">價格以現場為準。</p>`);
+
+  sc.paint();
 
   const count = (id) => named.reduce((s, p) => s + (p.dishes?.includes(id) ? heads(p) : 0), 0);
   const top = Math.max(1, ...MENU.map((m) => count(m.id)));
@@ -254,9 +263,17 @@ const saveCfg = async () => {
 };
 
 // ---- events ----
+document.addEventListener("change", (e) => {
+  const k = e.target.dataset?.sc;
+  if (!k) return;
+  if (k === "nicks") share.nicks = e.target.checked;
+  else share[k] = +e.target.value;
+  sc.paint();
+});
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "submit") return;
+  if (b.dataset.scAct) return sc.action(b.dataset.scAct);
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
     else top5Cfg.early = b.dataset.top === "early";
