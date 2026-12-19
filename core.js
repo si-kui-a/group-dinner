@@ -139,6 +139,7 @@ export function roomFee(floor, n) {
 export const roomName = (floor, n) =>
   floor === "2" ? (n <= 5 ? "小包" : n <= 10 ? "中包" : n <= 15 ? "大包" : "VIP") : n <= 10 ? "大舞廳 小座位區" : "大舞廳 大座位區"; // 1F is an open ballroom, not private rooms
 
+export const HOSTESS_MIN_1F = 6; // default 1F minimum (unconfirmed): 6 節 = 1 hour = 1560 per the venue reply
 export const HOSTESS_UNIT = { 1: 260, 2: 1800 }; // 1F per 10 minutes, 2F per 鐘
 const BEAM = 300;
 
@@ -237,8 +238,8 @@ export function plan(floor, people, menu, cfg) {
   const hours = early && floor === "2" ? 1 : stayHours(voters);
   const room = withFee(roomFee(floor, n) * hours);
   const head = withFee(200 * n);
-  // 1F requires ordering one hostess (site note, index.html), so at least 1 unit is always counted there.
-  const units = floor === "1" ? Math.max(1, cfg.hostess || 0) : cfg.hostess || 0;
+  // 1F requires ordering a hostess; the default minimum is 6 units (= 1 hour, 1560) until the venue confirms the real minimum. cfg.hostess adds on top.
+  const units = floor === "1" ? HOSTESS_MIN_1F + (cfg.hostess || 0) : cfg.hostess || 0;
   const hostess = withFee(HOSTESS_UNIT[floor] * units);
   const creditable = floor === "2"; // 2F head fee offsets food and drink; 1F does not
 

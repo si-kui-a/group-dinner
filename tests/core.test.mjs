@@ -44,7 +44,7 @@ test("early bird: 1h room, food half price", () => {
 test("1F head fee is not creditable", () => {
   const r = plan("1", [P("a", { floor: "1", budget: 5000, dishes: ["1-d"] })], menu, {});
   assert.equal(r.total, r.room + r.hostess + r.head + r.itemsSum);
-  assert.equal(r.hostess, 286); // 1F always includes one mandatory hostess unit (260 + 10%)
+  assert.equal(r.hostess, 1716); // 1F always includes the default minimum of 6 units (6 x 260 + 10%)
 });
 
 test("everyone counts on both floors regardless of floor choice; nobody -> null", () => {

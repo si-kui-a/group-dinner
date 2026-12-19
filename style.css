@@ -186,3 +186,29 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
   .create-form .ftxt { margin: 8px 0 4px; }
   .create-form .create-btn { grid-column: 1; margin-top: 12px; }
 }
+
+/* ---- share cards (after creating a room) ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.share { display: grid; gap: 12px; margin-top: 12px; }
+.test-badge { justify-self: start; padding: 3px 12px; border-radius: 999px; background: #D9EBFF; color: #2F5D8A; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.share-card { background: #fff; border: 1.5px solid #CFE3FF; border-radius: 18px; padding: 14px; display: grid; gap: 8px; }
+.share-card.warn { border-color: #F6BCD2; }
+.share-card h3 { margin: 0; font-size: 15px; color: #2F5D8A; }
+.share-warn { margin: 0; font-size: 13px; color: #C2517F; }
+.share-pw { margin: 0; }
+.share-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.share-url { flex: 1 1 200px; min-width: 0; font-family: ui-monospace, Consolas, monospace; font-size: 12px; border-radius: 14px; background: #F5F9FF; border: 1.5px solid #CFE3FF; padding: 8px 10px; color: #2F5D8A; }
+.qr-card .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.qr-card [aria-pressed="true"] { background: #8EC5FF; color: #fff; }
+.qr-frame { justify-self: center; background: #fff; border-radius: 16px; padding: 12px; border: 1.5px solid #CFE3FF; }
+.qr-canvas { display: block; width: 200px; height: 200px; image-rendering: pixelated; }
+.qr-canvas.big { width: min(78vw, 360px); height: min(78vw, 360px); }
+.qr-dialog { border: 0; border-radius: 20px; padding: 16px; text-align: center; }
+.qr-dialog::backdrop { background: rgba(47, 93, 138, .45); }
+.enter-btn { justify-self: start; margin-top: 4px; }
+
+/* Show/hide toggle sits beside a password input. */
+.pw-wrap { display: flex; gap: .4rem; align-items: center; }
+.pw-wrap input { flex: 1; min-width: 0; }
+.pw-toggle { white-space: nowrap; }
+.join-box { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid currentColor; }
