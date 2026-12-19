@@ -9,7 +9,9 @@ export const SLOTS = [
   { id: "early", label: "18–20", start: 18, end: 20 },
   { id: "eve", label: "20–23", start: 20, end: 23 },
 ];
-export const EARLY_BEFORE = 20; // early-bird entry must be before this hour
+// Early-bird half price (food only) applies when the whole meal is FINISHED by this hour (not merely entered before it).
+export const FINISH_BY = 20;
+export const EARLY_LABEL = `${FINISH_BY}:00 前完食`; // single wording used by every screen
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
 
@@ -76,7 +78,7 @@ export const commonDays = (rows) =>
 
 // Top date+slot combos, weighted so attendance always comes first: score = attendees * (total + 1) + hearts.
 // A heart is worth less than one extra attendee (hearts on a day never exceed total heads), so hearts only break ties. Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
-// beforeHour: only slots that start before it (early-bird view passes 20: entry must be before 20:00).
+// beforeHour: only slots that start before it (early-bird view passes FINISH_BY: a meal can only be finished by 20:00 if it starts earlier).
 export function topSlots(rows, people, limit = 5, beforeHour = Infinity) {
   const hearts = {};
   const weight = Object.fromEntries(people.map((p) => [p.nick, heads(p)]));
@@ -88,14 +90,14 @@ export function topSlots(rows, people, limit = 5, beforeHour = Infinity) {
   const slotOrder = (id) => SLOTS.findIndex((s) => s.id === id);
   return rows
     .flatMap((r) =>
-      r.slots.filter((s) => SLOTS[slotOrder(s.id)].start < beforeHour).map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), notEarly: SLOTS[slotOrder(s.id)].start < EARLY_BEFORE ? people.filter((p) => !p.early && !s.blocked.includes(p.nick)).map((p) => p.nick) : [], hearts: hearts[r.date] || 0, attendees: total - lost(s.blocked), score: (total - lost(s.blocked)) * (total + 1) + (hearts[r.date] || 0) })),
+      r.slots.filter((s) => SLOTS[slotOrder(s.id)].start < beforeHour).map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), notEarly: SLOTS[slotOrder(s.id)].start < FINISH_BY ? people.filter((p) => !p.early && !s.blocked.includes(p.nick)).map((p) => p.nick) : [], hearts: hearts[r.date] || 0, attendees: total - lost(s.blocked), score: (total - lost(s.blocked)) * (total + 1) + (hearts[r.date] || 0) })),
     )
     .sort((a, b) => b.score - a.score || lost(a.blocked) - lost(b.blocked) || dayLost[a.date] - dayLost[b.date] || a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot))
     .slice(0, limit);
 }
 
 // Plan cards for BOTH floors, always, computed from everyone who filled in (not only the
-// people who picked that floor): 2F after 20:00, 2F before 20:00 (early bird), 1F.
+// people who picked that floor): 2F regular, 2F early bird (finish by 20:00), 1F regular, 1F early bird.
 // Cheapest per-person share first. No participants yet -> no plans.
 export function rankPlans(people, menu, cfg) {
   const cands = [
@@ -115,14 +117,15 @@ export const stayHours = (people) =>
 // Recommended clock window for a slot: it starts when the slot starts and lasts `hours`. It runs on into
 // the following slots only while nobody is blocked there (`row` = that date's availability row);
 // without `row` it is cut at the slot end.
-export function slotWindow(slotId, hours, row) {
+// `limit` caps the end (early-bird view: the meal must be finished by FINISH_BY).
+export function slotWindow(slotId, hours, row, limit = Infinity) {
   const i = SLOTS.findIndex((x) => x.id === slotId);
   let end = SLOTS[i].end;
   for (let j = i + 1; j < SLOTS.length && end < SLOTS[i].start + hours; j++) {
     if (row && !row.slots.find((x) => x.id === SLOTS[j].id)?.blocked.length) end = SLOTS[j].end;
     else break;
   }
-  return { start: SLOTS[i].start, end: Math.min(SLOTS[i].start + hours, end) };
+  return { start: SLOTS[i].start, end: Math.min(SLOTS[i].start + hours, end, limit) };
 }
 // Dates from `today` on (YYYY-MM-DD); the fixed fillable range ignores the clock otherwise.
 export const upcoming = (dates, today) => dates.filter((d) => d >= today);
@@ -182,7 +185,7 @@ export function feeRows(r, items) {
 
 export const RANGE_PCT = 0.15; // budget range = median ± 15%
 
-// Top-N dish/drink combinations across both floors x before/after 20:00 (hostess as in cfg).
+// Top-N dish/drink combinations across both floors x early-bird (finish by 20:00) / regular (hostess as in cfg).
 // Each candidate is scored by budget fit (dominant) plus how many votes its items carry.
 // With no budget entered there is no range: status "none", ordered by votes then price.
 export function topPlans(people, menu, cfg, limit = 5) {
@@ -243,9 +246,9 @@ export function plan(floor, people, menu, cfg) {
   if (!voters.length) return null;
   // Each head carries its person's budget, so a group of 3 weighs 3 in the median.
   const cap = median(voters.flatMap((p) => Array(heads(p)).fill(p.budget)).filter((b) => b > 0));
-  const early = !!cfg.early; // food half price before 20:00 on both floors (社群.txt)
+  const early = !!cfg.early; // food half price when the meal is finished by FINISH_BY, both floors (社群.txt, confirmed 2026-12-19)
   const earlyCount = voters.reduce((s, p) => s + (p.early ? heads(p) : 0), 0);
-  // Only 2F's official text limits the room fee to 1 hour before 20:00; 1F keeps its hours (ASSUMPTION).
+  // Only 2F's official text limits the room fee to 1 hour in the pre-20:00 early-bird; 1F keeps its hours (ASSUMPTION).
   // Billed hours = the median "longest I can stay" (see stayHours).
   const hours = early && floor === "2" ? 1 : stayHours(voters);
   const roomRaw = roomFee(floor, n) * hours;

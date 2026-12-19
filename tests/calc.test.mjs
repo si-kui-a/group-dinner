@@ -531,3 +531,23 @@ test("old per-floor drink votes still count on the merged shared drink, once per
   const r = plan("2", [P("a", ["1-0132", "2-0132"]), P("b", ["1-0132"])], MENU, {});
   assert.equal(r.voted.find((m) => m.id === "A-0132").votes, 2);
 });
+
+// 2026-12-19: half price means the meal is FINISHED by 20:00, not merely entered before it.
+test("early bird = finish by 20:00: slotWindow is capped at FINISH_BY, regular view is not", async () => {
+  const { FINISH_BY, EARLY_LABEL } = await import("../core.js");
+  assert.equal(FINISH_BY, 20);
+  assert.equal(EARLY_LABEL, "20:00 前完食");
+  const free = { slots: [{ id: "noon", blocked: [] }, { id: "early", blocked: [] }, { id: "eve", blocked: [] }] };
+  assert.deepEqual(slotWindow("early", 3, free), { start: 18, end: 21 }); // regular view runs on
+  assert.deepEqual(slotWindow("early", 3, free, FINISH_BY), { start: 18, end: 20 }); // early view stops at 20:00
+  assert.deepEqual(slotWindow("noon", 3, free, FINISH_BY), { start: 13, end: 16 }); // already done before 20:00
+});
+
+test("no screen or doc still says half price depends on entering before 20:00", async () => {
+  const fs = await import("node:fs");
+  for (const f of ["app.js", "view.js", "index.html", "README.md", "core.js"]) {
+    const src = fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /20:00 (前|後)入場/, `${f} still uses the entry-time wording`);
+    assert.doesNotMatch(src, /EARLY_BEFORE/, `${f} still uses the old constant`);
+  }
+});
