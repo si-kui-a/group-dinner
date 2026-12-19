@@ -178,7 +178,6 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
   background: linear-gradient(135deg, #9ECBFF 0%, #63A4F2 100%); box-shadow: 0 6px 16px rgba(99, 164, 242, .28);
 }
 .create-form .create-btn:hover { transform: translateY(-1px); }
-.join-hint { background: #F2F8FF; border: 1px dashed #B8DAFF; border-radius: 12px; padding: 10px 14px; }
 #mode, footer.note { text-align: center; font-size: 12.5px; color: #7C95B3; }
 @media (max-width: 639px) {
   .create-form { grid-template-columns: 1fr; gap: 6px; }
@@ -211,4 +210,23 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .pw-wrap { display: flex; gap: .4rem; align-items: center; }
 .pw-wrap input { flex: 1; min-width: 0; }
 .pw-toggle { white-space: nowrap; }
-.join-box { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid currentColor; }
+
+/* Join-room card: same sweet white/blue look as the create form. */
+#banner:not(:empty) { background: #FFF2F7; border: 1.5px dashed #F7B8D0; color: #B85A7E; border-radius: 14px; padding: 10px 14px; font-size: 13px; }
+.join-box { margin-top: 1.4rem; padding: 18px 20px; background: #fff; border: 2px dashed #B8DAFF; border-radius: 24px; box-shadow: 0 8px 22px rgba(142, 197, 255, .22); }
+.join-box h2 { margin-top: 0; }
+.join-box .join-hint { background: #F2F8FF; border: 1px dashed #B8DAFF; border-radius: 14px; padding: 10px 14px; }
+.join-box .frow { display: block; margin: 12px 0 6px; }
+.join-box .ftxt { font-weight: 700; }
+.join-box .pw-wrap { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.join-box #joinPw { flex: 1 1 220px; min-width: 0; box-sizing: border-box; min-height: 44px; border-radius: 16px; background: #F5F9FF; border: 1.5px solid #CFE3FF; padding: 10px 14px; color: #3D5675; font-family: ui-monospace, monospace; letter-spacing: .08em; }
+.join-box #joinPw:focus { outline: none; border-color: #8EC5FF; background: #fff; box-shadow: 0 0 0 4px rgba(142, 197, 255, .3); }
+.join-box .join-eg { margin: 6px 2px 12px; font-size: 12.5px; color: #7C95B3; }
+.join-box .pw-toggle { min-height: 44px; border-radius: 999px; border: 1.5px solid #B8DAFF; background: #FFFFFF; color: #4A82C4; white-space: nowrap; padding: 0 18px; }
+.join-box #joinBtn { border: none; border-radius: 999px; padding: 11px 24px; color: #FFFFFF; font-weight: 700; background: linear-gradient(135deg, #9ECBFF 0%, #63A4F2 100%); box-shadow: 0 6px 16px rgba(99, 164, 242, .28); }
+.join-box #joinBtn:disabled { opacity: .6; }
+@media (max-width: 639px) {
+  .join-box { padding: 14px; }
+  .join-box .pw-wrap { flex-direction: column; }
+  .join-box .pw-toggle { width: 100%; }
+}
