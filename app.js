@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { EARLY_BEFORE, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, commonDays, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf } from "./view.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
@@ -65,10 +65,10 @@ function renderFloor() {
   $("floorPick").innerHTML = FLOORS.map(([v, t]) => chip(t, me.floor === v).replace("<button", `<button data-floor="${v}"`)).join("");
 }
 
-// Food shows its half price once I accept entering before 20:00 (drinks are never discounted).
+// Food shows its half price once I accept finishing by 20:00 (drinks are never discounted).
 const shownPrice = (m) => withFee(m.price * (me.early && m.kind === "food" ? 0.5 : 1));
 function renderEarly() {
-  $("earlyPick").innerHTML = chip("接受 20:00 前入場（餐點半價）", !!me.early).replace("<button", '<button data-early="1"');
+  $("earlyPick").innerHTML = chip(`接受${EARLY_LABEL}（餐點半價）`, !!me.early).replace("<button", '<button data-early="1"');
 }
 // Longest stay I can do; the plans bill and recommend the median of everyone's answers.
 function renderStay() {
@@ -118,12 +118,12 @@ function renderResults() {
 
   const stay = stayHours(named);
   const when = (x) => {
-    const w = slotWindow(x.slot, stay, rows.find((r) => r.date === x.date));
+    const w = slotWindow(x.slot, stay, rows.find((r) => r.date === x.date), viewEarly ? FINISH_BY : Infinity);
     return `${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${clock(w.start)}–${clock(w.end)}`;
   };
-  const slots5 = named.length ? topSlots(rows, named, 5, viewEarly ? EARLY_BEFORE : Infinity) : [];
+  const slots5 = named.length ? topSlots(rows, named, 5, viewEarly ? FINISH_BY : Infinity) : [];
   const who = (nick) => esc(nick) + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
-  const lateNote = (x) => (x.notEarly.length ? `・<span class="tag">20:00 前無法到場 ${x.notEarly.reduce((t, n) => t + heads(named.find((p) => p.nick === n)), 0)} 人</span>：${x.notEarly.map(who).join("、")}` : "");
+  const lateNote = (x) => (x.notEarly.length ? `・<span class="tag">無法在 20:00 前完食 ${x.notEarly.reduce((t, n) => t + heads(named.find((p) => p.nick === n)), 0)} 人</span>：${x.notEarly.map(who).join("、")}` : "");
   const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）；${slots5[0].blocked.length ? `${slots5[0].lostHeads} 人不行：${slots5[0].blocked.map(who).join("、")}` : "全員可"}${lateNote(slots5[0])}</p>` : "";
   const top5 = named.length
     ? slots5.map((x, i) => `<li>${i + 1}. ${when(x)}${x.hearts ? `・♡ ${x.hearts}` : ""}・${x.blocked.length ? `<span class="tag">${x.lostHeads} 人不行</span>：${x.blocked.map(who).join("、")}` : '<span class="tag ok">全員可</span>'}${lateNote(x)}</li>`).join("")
@@ -152,7 +152,7 @@ function renderResults() {
     <h3>參與者（${total}）</h3>
     <div class="chips">${named.length ? named.map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>
-    <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受 20:00 前入場 <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
+    <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受${EARLY_LABEL} <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
     <h3>前五組日期與時段</h3>
     ${top5 ? `<ul>${top5}</ul>` : '<p class="empty">尚無資料</p>'}
     ${pref}
@@ -162,17 +162,17 @@ function renderResults() {
     ${recommend}
     <div class="chips">
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
-      <span class="seg">${chip("20:00 後入場", !viewEarly).replace("<button", '<button data-view="late"')}${chip("20:00 前入場（早鳥半價）", viewEarly).replace("<button", '<button data-view="early"')}</span>
+      <span class="seg">${chip("原價（不限時間）", !viewEarly).replace("<button", '<button data-view="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, viewEarly).replace("<button", '<button data-view="early"')}</span>
     </div>
-    <p class="note-grey">早鳥僅餐點半價；2F 包廂只算 1 小時；上方推薦與前五組只列 20:00 前入場的時段。</p>
+    <p class="note-grey">半價只限餐點、須在 20:00 前吃完；2F 包廂只算 1 小時；${viewEarly ? "上方推薦與前五組只列 20:00 前開始的時段，時間窗截在 20:00。" : "目前檢視不限時間。"}</p>
     ${floorCards.length ? floorCards.map((x) => planCardOf(x, viewEarly)).join("") : '<p class="empty">尚無人填寫</p>'}
     <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
     <div class="chips">
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", top5Cfg.hostess > 0).replace("<button", '<button data-top="hostess"')}
-      <span class="seg">${chip("20:00 後入場", !top5Cfg.early).replace("<button", '<button data-top="late"')}${chip("20:00 前入場（早鳥半價）", top5Cfg.early).replace("<button", '<button data-top="early"')}</span>
+      <span class="seg">${chip("原價（不限時間）", !top5Cfg.early).replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.early).replace("<button", '<button data-top="early"')}</span>
     </div>
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
-    ${!plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前入場）。</p>' : ""}
+    ${!plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
     <div class="top5">${plans5.map(top5Card).join("")}</div>
     <p class="note">價格以現場為準。</p>`;
