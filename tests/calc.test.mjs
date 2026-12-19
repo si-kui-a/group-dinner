@@ -370,17 +370,18 @@ test("topSlots: fewest blocked, then most hearts, then earliest date and slot ti
   assert.deepEqual(topSlots(rows, [a, b], 6).at(-1).blocked, ["a"]); // the only blocked slot comes last
 });
 
-test("topSlots: composite score = available - blocked + hearts, so hearts can outweigh one blocked person", () => {
+test("topSlots: attendance comes first; hearts only break ties between equal attendance", () => {
   const a = P("a", { offDates: { "2027-01-02": ["eve"] } });
   const b = P("b", { prefDates: ["2027-01-02"] });
   const c = P("c", { prefDates: ["2027-01-02"] });
   const rows = availability([a, b, c], ["2027-01-02", "2027-01-03"]);
   const top = topSlots(rows, [a, b, c], 6);
-  // 01-02 eve: 3 - 1 + 2 = 4 ; 01-03 any slot: 3 + 0 = 3 ; 01-02 noon/early: 3 + 2 = 5
   const eve = top.find((x) => x.date === "2027-01-02" && x.slot === "eve");
-  assert.equal(eve.score, 4);
-  assert.ok(top.indexOf(eve) < top.findIndex((x) => x.date === "2027-01-03"), "hearts lift the blocked slot above a hearts-free one");
-  assert.deepEqual(top.slice(0, 2).map((x) => x.score), [5, 5]);
+  assert.equal(eve.attendees, 2);
+  // Hearts do NOT lift a slot where someone cannot come above a slot where everyone can.
+  assert.ok(top.indexOf(eve) > top.findIndex((x) => x.date === "2027-01-03"), "full attendance beats hearts");
+  // Among full-attendance slots the hearted day (01-02 noon/early) leads.
+  assert.deepEqual(top.slice(0, 2).map((x) => [x.date, x.attendees]), [["2027-01-02", 3], ["2027-01-02", 3]]);
 });
 
 test("menu: corkage fees are 2F drink items, listed at the official price and never halved by early entry", () => {

@@ -34,6 +34,16 @@ export function dateRange(start, days) {
   );
 }
 
+// All dates from startStr to endStr inclusive ("YYYY-MM-DD"). Bad or reversed input gives [].
+// Capped at 60 days, the same limit schema.sql enforces on a room.
+export function roomDates(startStr, endStr) {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(startStr) || !re.test(endStr)) return [];
+  const s = new Date(`${startStr}T00:00:00`), e = new Date(`${endStr}T00:00:00`);
+  const days = Math.round((e - s) / 864e5) + 1;
+  return days >= 1 && days <= 60 ? dateRange(s, days) : [];
+}
+
 // A person may bring companions (p.extra). Companions share that person's slots, budget, floor,
 // early-bird answer and menu, so everything is counted by heads = 1 + extra (base is always 1).
 export const MAX_EXTRA = 9;
@@ -64,8 +74,8 @@ export const commonDays = (rows) =>
     .map((r) => ({ date: r.date, slots: r.slots.filter((s) => !s.blocked.length).map((s) => s.id) }))
     .filter((r) => r.slots.length);
 
-// Top date+slot combos by one composite score: every person who can come = +1, every
-// "preferred date" heart = +1 (score = people - blocked + hearts). Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
+// Top date+slot combos, weighted so attendance always comes first: score = attendees * (total + 1) + hearts.
+// A heart is worth less than one extra attendee (hearts on a day never exceed total heads), so hearts only break ties. Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
 // beforeHour: only slots that start before it (early-bird view passes 20: entry must be before 20:00).
 export function topSlots(rows, people, limit = 5, beforeHour = Infinity) {
   const hearts = {};
@@ -78,7 +88,7 @@ export function topSlots(rows, people, limit = 5, beforeHour = Infinity) {
   const slotOrder = (id) => SLOTS.findIndex((s) => s.id === id);
   return rows
     .flatMap((r) =>
-      r.slots.filter((s) => SLOTS[slotOrder(s.id)].start < beforeHour).map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), hearts: hearts[r.date] || 0, score: total - lost(s.blocked) + (hearts[r.date] || 0) })),
+      r.slots.filter((s) => SLOTS[slotOrder(s.id)].start < beforeHour).map((s) => ({ date: r.date, slot: s.id, blocked: s.blocked, lostHeads: lost(s.blocked), hearts: hearts[r.date] || 0, attendees: total - lost(s.blocked), score: (total - lost(s.blocked)) * (total + 1) + (hearts[r.date] || 0) })),
     )
     .sort((a, b) => b.score - a.score || lost(a.blocked) - lost(b.blocked) || dayLost[a.date] - dayLost[b.date] || a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot))
     .slice(0, limit);
