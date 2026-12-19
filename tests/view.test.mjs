@@ -52,3 +52,25 @@ test("app.js wiring: stored rows pass through normalizePerson", async () => {
   const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.match(src, /people = rows\.filter\(\(r\) => r\.nick !== CONFIG_NICK\)\.map\(normalizePerson\)/);
 });
+
+test("top5Card folds dishes past 6, shows diff vs #1, marks credit, lines sum to total", () => {
+  const dishes = MENU.slice(0, 10).map((m) => m.id);
+  const people = [{ nick: "a", budget: 3000, hours: 3, early: true, floor: "2", dishes }];
+  const plans = topPlans(people, MENU, { hostess: 0 }, 99).slice(0, 5);
+  assert.ok(plans.length > 1);
+  const big = plans.find((p) => p.items.length > 6);
+  assert.ok(big, "need a plan with more than 6 dishes");
+  const html = top5Card(big, 1, plans);
+  const shown = html.split('<details class="dish-fold">')[0].split('<span class="tag">').length - 1;
+  assert.equal(shown, 6);
+  assert.match(html, /class="cat-name">/);
+  assert.equal(html.split('<span class="tag">').length - 1, big.items.length);
+  assert.ok(html.includes(`+${big.items.length - 6} 道 • 展開完整菜單`));
+  assert.match(top5Card(plans[1], 1, plans), /class="top-diff">與 #1/);
+  assert.doesNotMatch(top5Card(plans[0], 0, plans), /top-diff/);
+  assert.match(html, /fee-sep/);
+  for (const p of plans) {
+    assert.equal(p.roomRaw + p.headRaw + p.hostessRaw + p.foodRaw + p.drinkRaw + p.fee - (p.credit || 0), p.total);
+    if (p.credit) assert.match(top5Card(p, 0, plans), /credit-pill">−/);
+  }
+});
