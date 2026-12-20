@@ -405,18 +405,18 @@ test("rankPlans: both floors always listed from all 3 people, cheapest share fir
   // 1F: room 600*3*1.1=1980 + head 660 + mandatory hostess 1716 = 4356 -> 1452 each.
   // 2F late: 3960 + 660 = 4620 -> 1540 each.
   const people = [P("a", { budget: 99999 }), P("b", { budget: 99999 }), P("c", { floor: "1", budget: 99999 })];
-  const r = rankPlans(people, menu, { hours: 3, early: false, hostess: 0 });
+  const r = rankPlans(people, menu, { hours: 3, early: false, hostess: 0 }).filter((x) => !x.noon);
   // nobody accepted 20:00-before entry -> no early plans are listed at all
   assert.deepEqual(r.map((x) => [x.floor, x.early, x.total, x.perPerson]), [["1", false, 4356, 1452], ["2", false, 4620, 1540]]);
   assert.ok(r.every((x) => x.n === 3));
   // one person accepts -> both floors' early plans appear (1F early: food-only discount, no dishes picked so same total)
-  const withEarly = rankPlans([{ ...people[0], early: true }, people[1], people[2]], menu, { hostess: 0 });
+  const withEarly = rankPlans([{ ...people[0], early: true }, people[1], people[2]], menu, { hostess: 0 }).filter((x) => !x.noon);
   const key = (x) => `${x.floor}${x.early ? "e" : "l"}:${x.total}:${x.perPerson}:${x.earlyCount}`;
   assert.deepEqual(withEarly.map(key).sort(), ["1e:4356:1452:1", "1l:4356:1452:1", "2e:1980:660:1", "2l:4620:1540:1"]);
   assert.equal(withEarly[0].floor + withEarly[0].early, "2true");
   // even when everybody chose 1F, the 2F plans are still listed (and vice versa)
   const all1 = rankPlans([P("a", { floor: "1" }), P("b", { floor: "1" })], menu, { hours: 3, hostess: 0 });
-  assert.deepEqual(all1.map((x) => x.floor).sort(), ["1", "2"]);
+  assert.deepEqual([...new Set(all1.map((x) => x.floor))].sort(), ["1", "2"]);
   assert.deepEqual(rankPlans([], menu, { hours: 3, hostess: 0 }), []);
 });
 
@@ -565,4 +565,18 @@ test("no screen or doc still says half price depends on entering before 20:00", 
     assert.doesNotMatch(src, /20:00 (前|後)入場/, `${f} still uses the entry-time wording`);
     assert.doesNotMatch(src, /EARLY_BEFORE/, `${f} still uses the old constant`);
   }
+});
+
+test("noon entry: no head fee, food stays full price, shown by rankPlans and topPlans", () => {
+  const ppl = [P("a"), P("b")];
+  const late = plan("2", ppl, menu, { hours: 3, early: false, hostess: 0 });
+  const noon = plan("2", ppl, menu, { hours: 3, early: false, noon: true, hostess: 0 });
+  assert.equal(noon.noon, true);
+  assert.equal(noon.headRaw, 0);
+  assert.equal(noon.early, false);
+  assert.ok(late.headRaw > 0);
+  assert.ok(rankPlans(ppl, menu, { hours: 3, hostess: 0 }).some((r) => r.noon));
+  assert.ok(topPlans(ppl, menu, { hours: 3, hostess: 0 }, 99).some((r) => r.noon));
+  // early wins when both flags are set (noon never half-price)
+  assert.equal(plan("2", ppl, menu, { hours: 3, early: true, noon: true, hostess: 0 }).noon, false);
 });

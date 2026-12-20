@@ -7,7 +7,7 @@ export const FONT_NUM = 'Fredoka, Quicksand, "Zen Maru Gothic", "Noto Sans TC", 
 const C = { bg: "#f2f8ff", border: "#CFE3FF", text: "#435b78", muted: "#7a94b2", deep: "#5b9ce6", chip: "#f0f7ff", chipLine: "#c8e1ff", total: "#EEF6FF", pink: "#C25E83", pinkBg: "#fdeaf1", okBg: "#E6F8F1", ok: "#3f8f73", missBg: "#EAF3FF", miss: "#4A82C4" };
 
 // slot: { text, lostHeads, total, canNicks:[string], nicks:[string] (blocked), notEarly:[string] }  plan: a topPlans item
-// opts: { showNicks, menu: "brief"|"full", floorName, earlyLabel, statusText }
+// opts: { showNicks, menu: "brief"|"full", floorName, earlyLabel, noonLabel, statusText }
 export const BRIEF_MAX = 8;
 export const cardModel = (slot, plan, opts) => {
   const cats = [...new Set(plan.items.map((m) => m.cat || "其他"))];
@@ -26,7 +26,7 @@ export const cardModel = (slot, plan, opts) => {
     canNicks: opts.showNicks && slot.canNicks?.length ? `可：${slot.canNicks.join("、")}` : "",
     nicks: opts.showNicks && slot.nicks.length ? `不行：${slot.nicks.join("、")}` : "",
     late: opts.showNicks && slot.notEarly.length ? `20:00 前未到：${slot.notEarly.join("、")}` : "",
-    head: `${opts.floorName} • ${plan.early ? opts.earlyLabel : "原價"}`,
+    head: `${opts.floorName} • ${plan.early ? opts.earlyLabel : plan.noon ? opts.noonLabel : "原價"}`,
     status: opts.statusText || "",
     label: plan.label,
     brief, more: brief ? flat.length - BRIEF_MAX : 0,
@@ -161,13 +161,13 @@ export const shareFile = (blob, name) => navigator.share({ files: [new File([blo
 // UI glue shared by both sites: picks live here so a re-render of the page keeps them.
 const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL }) {
+export function createShare({ STATUS, FLOOR_NAME, EARLY_LABEL, NOON_LABEL }) {
   const s = { ctx: { slots: [], plans: [] }, share: { slot: 0, plan: 0, nicks: false, menu: "brief" } };
   const model = () => {
     const p = s.ctx.plans[s.share.plan], sl = s.ctx.slots[s.share.slot];
     if (!p || !sl) return null;
     const st = STATUS[p.status] || STATUS.none;
-    return cardModel(sl, p, { showNicks: s.share.nicks, menu: s.share.menu, floorName: FLOOR_NAME[p.floor], earlyLabel: EARLY_LABEL, statusText: st[1] + (p.over && p.status !== "ok" ? ` +$${p.over}` : "") });
+    return cardModel(sl, p, { showNicks: s.share.nicks, menu: s.share.menu, floorName: FLOOR_NAME[p.floor], earlyLabel: EARLY_LABEL, noonLabel: NOON_LABEL, statusText: st[1] + (p.over && p.status !== "ok" ? ` +$${p.over}` : "") });
   };
   s.paint = () => {
     const cv = document.getElementById("scPreview"), m = model();

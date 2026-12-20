@@ -84,7 +84,7 @@ test("topPlans: <=5, sorted by score, totals follow planTotal", () => {
   assert.ok(t.length > 0 && t.length <= 5);
   for (let i = 1; i < t.length; i++) assert.ok(t[i - 1].score >= t[i].score);
   for (const p of t) {
-    const r = plan(p.floor, ppl, menu, { hours: 3, early: p.early });
+    const r = plan(p.floor, ppl, menu, { hours: 3, early: p.early, noon: p.noon });
     assert.equal(p.total, planTotal(r, p.sum));
     assert.equal(p.fixed, r.room + r.hostess + r.head);
     assert.equal(p.foodSum + p.drinkSum, p.sum); // food and drinks both counted in every plan
