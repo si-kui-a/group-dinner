@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
-  FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, topPlans, stayHours, slotWindow, upcoming, clock,
+  FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, topPlans, pickTop, stayHours, slotWindow, upcoming, clock,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -418,6 +418,21 @@ test("rankPlans: both floors always listed from all 3 people, cheapest share fir
   const all1 = rankPlans([P("a", { floor: "1" }), P("b", { floor: "1" })], menu, { hours: 3, hostess: 0 });
   assert.deepEqual(all1.map((x) => x.floor).sort(), ["1", "2"]);
   assert.deepEqual(rankPlans([], menu, { hours: 3, hostess: 0 }), []);
+});
+
+test("pickTop: floors with votes get at least 3 of the 5 cards", () => {
+  const mk = (floor, floorVotes, score) => ({ floor, floorVotes, score });
+  // 2F outscores 1F everywhere, but only 1F was voted for -> 1F must still fill 3 slots
+  const list = [mk("2", 0, 9), mk("2", 0, 8), mk("2", 0, 7), mk("2", 0, 6), mk("1", 2, 5), mk("1", 2, 4), mk("1", 2, 3)];
+  const r = pickTop(list, 5);
+  assert.equal(r.filter((p) => p.floor === "1").length, 3);
+  assert.deepEqual(r.map((p) => p.score), [9, 8, 5, 4, 3]); // best-first order preserved
+  // nobody voted a floor -> plain score order
+  assert.deepEqual(pickTop(list.map((p) => ({ ...p, floorVotes: 0 })), 5).map((p) => p.score), [9, 8, 7, 6, 5]);
+  // end to end: floor votes lift the voted floor's plans into the Top 5
+  const ppl = [P("a", { floor: "1", budget: 99999 }), P("b", { floor: "1", budget: 99999 })];
+  const t = topPlans(ppl, menu, { hours: 3, hostess: 0 }, 99);
+  assert.ok(pickTop(t, 5).filter((p) => p.floor === "1").length >= Math.min(3, t.filter((p) => p.floor === "1").length));
 });
 
 test("multi-user: results do not depend on the order people submitted, and a changed answer replaces the old one", () => {
