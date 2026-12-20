@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
   FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, topPlans, pickTop, stayHours, slotWindow, upcoming, clock,
-  FOOD_FROM, NOON_LABEL,
+  FOOD_FROM, NOON_LABEL, attendeesOn,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -589,4 +589,13 @@ test("official notice: food starts at 15:00; 1F open tables have no room fee unl
   assert.equal(plan("2", ppl, menu, { hours: 3, ktv: true }).ktv, false); // ktv only means something on 1F
   assert.equal(FOOD_FROM, 15);
   assert.ok(NOON_LABEL.includes("15:00"));
+});
+
+test("attendeesOn: blocked slot drops a person; empty prefDates means open; listed prefDates must include the day", () => {
+  const d = "2027-01-10";
+  const a = { nick: "a", prefDates: [d] };
+  const b = { nick: "b", prefDates: ["2027-01-17"] };
+  const c = { nick: "c" };
+  const e = { nick: "e", prefDates: [d], offDates: { [d]: [SLOTS[0].id] } };
+  assert.deepEqual(attendeesOn([a, b, c, e], d).map((p) => p.nick), ["a", "c"]);
 });
