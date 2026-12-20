@@ -103,6 +103,25 @@ test("topPlans: status classes, none without budget, early skipped without accep
   assert.ok(late.every((p) => !p.early));
 });
 
+test("topPlans: most-wanted fill keeps the all-vote dish; balanced variant swaps a tied dish for a missing course", () => {
+  const m = [
+    { id: "F-c", floor: "all", kind: "food", cat: "x", name: "common", price: 1000 },
+    { id: "F-x", floor: "all", kind: "food", cat: "x", name: "same course", price: 1000 },
+    { id: "G-soup", floor: "all", kind: "food", cat: "風味湯品", name: "soup", price: 1000 },
+  ];
+  // 3 heads, 2F: fixed 3960 + items; budget 3 x 1900 = 5700, upper bound 6555 -> room for exactly two 1100 lines
+  const ppl = [P("a", { budget: 1900, dishes: ["F-c", "F-x", "G-soup"] }), P("b", { budget: 1900, dishes: ["F-c", "F-x", "G-soup"] }), P("c", { budget: 1900, dishes: ["F-c"] })];
+  const t = topPlans(ppl, m, { hours: 3 }, 99).filter((p) => p.floor === "2" && !p.early);
+  const plain = t.find((p) => p.label === "最多人想吃");
+  const bal = t.find((p) => p.label === "最多人想吃（均衡）");
+  assert.deepEqual(plain.items.map((x) => x.id), ["F-c", "F-x"]);
+  assert.deepEqual(bal.items.map((x) => x.id), ["F-c", "G-soup"]);
+  assert.equal(bal.unanimous, 1);
+  assert.equal(bal.agree, (3 + 2) / (2 * 3));
+  assert.ok(bal.balance > plain.balance && bal.score > plain.score); // equal votes -> balance decides
+  assert.ok(t.every((p) => p.items.length === 0 || p.items.some((x) => x.id === "F-c") || p.agree < 1)); // sanity
+});
+
 test("topPlans: nobody -> []; no dish votes -> fixed fees only", () => {
   assert.deepEqual(topPlans([], menu, {}), []);
   const t = topPlans([P("a", { budget: 5000 })], menu, { hours: 3 });
