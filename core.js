@@ -12,6 +12,7 @@ export const SLOTS = [
 // Early-bird half price (food only) applies when the whole meal is FINISHED by this hour (not merely entered before it).
 export const FINISH_BY = 20;
 export const EARLY_LABEL = `${FINISH_BY}:00 前完食`; // single wording used by every screen
+export const NOON_LABEL = "13–18 進場（免人頭費）"; // official: no head fee when entering 13:00-18:00; food stays full price
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
 
@@ -147,6 +148,8 @@ export function rankPlans(people, menu, cfg) {
     plan("2", people, menu, { ...cfg, early: true }),
     plan("1", people, menu, { ...cfg, early: false }),
     plan("1", people, menu, { ...cfg, early: true }),
+    plan("2", people, menu, { ...cfg, early: false, noon: true }),
+    plan("1", people, menu, { ...cfg, early: false, noon: true }),
   ].filter((r) => r && (!r.early || r.earlyCount > 0)); // an early plan exists only if someone accepts it
   return cands.sort((a, b) => a.perPerson - b.perPerson);
 }
@@ -254,8 +257,9 @@ export function topPlans(people, menu, cfg, limit = 5) {
   people.forEach((p) => { if (p.floor === "1" || p.floor === "2") floorHeads[p.floor] += heads(p); });
   const floorTotal = floorHeads[1] + floorHeads[2];
   for (const floor of ["2", "1"]) {
-    for (const early of [false, true]) {
-      const r = plan(floor, people, menu, { ...cfg, early });
+    for (const mode of ["late", "early", "noon"]) {
+      const early = mode === "early", noon = mode === "noon";
+      const r = plan(floor, people, menu, { ...cfg, early, noon });
       if (!r || (early && r.earlyCount === 0)) continue;
       const byVotes = (a, b) => weight(b) - weight(a) || a.line - b.line || a.id.localeCompare(b.id);
       const foods = r.voted.filter((m) => m.kind === "food").sort(byVotes);
@@ -299,7 +303,7 @@ export function topPlans(people, menu, cfg, limit = 5) {
         const fit = budget == null ? 0 : Math.max(0, 1 - Math.abs(total - budget) / budget);
         out.push({
           ...feeRows(r, items), roomRaw: r.roomRaw, headRaw: r.headRaw, hostessRaw: r.hostessRaw,
-          label, floor, early, n: r.n, floorVotes: floorHeads[floor], items, agree, unanimous, balance, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
+          label, floor, early, noon, n: r.n, floorVotes: floorHeads[floor], items, agree, unanimous, balance, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
           drinkSum: items.filter((m) => m.kind !== "food").reduce((s, m) => s + m.line, 0), total, perPerson: Math.ceil(total / r.n), hits, status, lo, hi, over,
           overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, room: r.room, head: r.head, hostess: r.hostess, hours: r.hours, hostessUnits: r.hostessUnits, credit: r.creditable ? Math.min(r.head, sum) : 0,
           score: (status === "ok" ? (total >= lo ? 4 : 2) : 0) + // inside lo..hi beats merely under hi
@@ -322,7 +326,7 @@ export function pickTop(list, limit = 5) {
   return list.filter((p) => chosen.has(p));
 }
 
-// cfg: { hours, early, hostess } — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
+// cfg: { hours, early, noon, hostess } (noon = enter 13:00-18:00: no head fee, no half price) — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
 export function plan(floor, people, menu, cfg) {
   const voters = people; // everyone counts on both floors
   const n = headCount(voters);
@@ -336,7 +340,9 @@ export function plan(floor, people, menu, cfg) {
   const hours = early && floor === "2" ? 1 : stayHours(voters);
   const roomRaw = roomFee(floor, n) * hours;
   const room = withFee(roomRaw);
-  const headRaw = 200 * n;
+  // Official: entering 13:00-18:00 has no head fee (food stays full price); the evening head fee is 200 before the 10% fee.
+  const noon = !!cfg.noon && !early;
+  const headRaw = noon ? 0 : 200 * n;
   const head = withFee(headRaw);
   // 1F requires ordering a hostess; the default minimum is 6 units (= 1 hour, 1560) until the venue confirms the real minimum. cfg.hostess adds on top.
   const units = floor === "1" ? HOSTESS_MIN_1F + (cfg.hostess || 0) : cfg.hostess || 0;
@@ -367,11 +373,11 @@ export function plan(floor, people, menu, cfg) {
   const grand = total(sum);
   // Shown as a minus line so room + head + hostess + items - credit == total on screen.
   const credit = creditable ? Math.min(head, sum) : 0;
-  const raws = { early, room, head, hostess, roomRaw, headRaw, hostessRaw };
+  const raws = { early, noon, room, head, hostess, roomRaw, headRaw, hostessRaw };
   return {
     ...feeRows(raws, picked),
     roomRaw, headRaw, hostessRaw,
-    floor, n, cap, hours, early, earlyCount, room, roomRate: roomFee(floor, n), hostessUnits: units, roomName: roomName(floor, n), head, hostess, creditable, credit,
+    floor, n, cap, hours, early, noon, earlyCount, room, roomRate: roomFee(floor, n), hostessUnits: units, roomName: roomName(floor, n), head, hostess, creditable, credit,
     picked, skipped, combos, voted, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
     fixedOnly: total(0), // cost with no food at all
