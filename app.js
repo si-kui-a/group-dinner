@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
@@ -161,7 +161,7 @@ function renderResults() {
   // No voters -> show a labelled example so the Top 5 area is never blank.
   const example = !named.length;
   const planPeople = example ? [{ nick: "範例", budget: 1500, hours: 3, early: true, floor: "2", dishes: MENU.slice(0, 3).map((m) => m.id) }] : named;
-  const plans5 = topPlans(planPeople, MENU, { ...cfg, hostess: top5Cfg.hostess }, 99).filter((p) => p.early === top5Cfg.early).slice(0, 5);
+  const plans5 = pickTop(topPlans(planPeople, MENU, { ...cfg, hostess: top5Cfg.hostess }, 99).filter((p) => p.early === top5Cfg.early), 5);
 
   const tally = {};
   named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));

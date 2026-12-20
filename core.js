@@ -249,6 +249,10 @@ function wantedFill(voted, fits, balanced) {
 // With no budget entered there is no range: status "none", ordered by votes then price.
 export function topPlans(people, menu, cfg, limit = 5) {
   const out = [];
+  // Heads who picked each floor (1F/2F); "any" counts for neither. A voted floor earns a score bonus scaled by its share.
+  const floorHeads = { 1: 0, 2: 0 };
+  people.forEach((p) => { if (p.floor === "1" || p.floor === "2") floorHeads[p.floor] += heads(p); });
+  const floorTotal = floorHeads[1] + floorHeads[2];
   for (const floor of ["2", "1"]) {
     for (const early of [false, true]) {
       const r = plan(floor, people, menu, { ...cfg, early });
@@ -295,17 +299,27 @@ export function topPlans(people, menu, cfg, limit = 5) {
         const fit = budget == null ? 0 : Math.max(0, 1 - Math.abs(total - budget) / budget);
         out.push({
           ...feeRows(r, items), roomRaw: r.roomRaw, headRaw: r.headRaw, hostessRaw: r.hostessRaw,
-          label, floor, early, n: r.n, items, agree, unanimous, balance, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
+          label, floor, early, n: r.n, floorVotes: floorHeads[floor], items, agree, unanimous, balance, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
           drinkSum: items.filter((m) => m.kind !== "food").reduce((s, m) => s + m.line, 0), total, perPerson: Math.ceil(total / r.n), hits, status, lo, hi, over,
           overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, room: r.room, head: r.head, hostess: r.hostess, hours: r.hours, hostessUnits: r.hostessUnits, credit: r.creditable ? Math.min(r.head, sum) : 0,
           score: (status === "ok" ? (total >= lo ? 4 : 2) : 0) + // inside lo..hi beats merely under hi
- 2 * agree + 0.1 * Math.min(unanimous, 5) + 0.6 * balance + 0.4 * fit + 0.3 * hits / Math.max(1, voteSum),
+ (floorTotal ? 1.5 * floorHeads[floor] / floorTotal : 0) + 2 * agree + 0.1 * Math.min(unanimous, 5) + 0.6 * balance + 0.4 * fit + 0.3 * hits / Math.max(1, voteSum),
         });
       }
     }
   }
   out.sort((a, b) => b.score - a.score || a.total - b.total || a.label.localeCompare(b.label));
-  return out.slice(0, limit);
+  return pickTop(out, limit);
+}
+
+// Floors somebody voted for get priority: at least FLOOR_VOTE_SLOTS of the cards come from them (when that many exist),
+// the rest are filled by score. `list` must already be sorted best-first; order is preserved.
+export const FLOOR_VOTE_SLOTS = 3;
+export function pickTop(list, limit = 5) {
+  const guaranteed = new Set(list.filter((p) => p.floorVotes > 0).slice(0, Math.min(FLOOR_VOTE_SLOTS, limit)));
+  const chosen = new Set(guaranteed);
+  for (const p of list) if (chosen.size < limit) chosen.add(p);
+  return list.filter((p) => chosen.has(p));
 }
 
 // cfg: { hours, early, hostess } — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
