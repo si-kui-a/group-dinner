@@ -93,6 +93,11 @@ export function isBlocked(p, date, slot) {
   return !!(p.offDates?.[date]?.includes(slot) || p.offWeek?.[weekdayOf(date)]?.includes(slot));
 }
 
+/// Who can actually make a day: nobody marked any slot of it as "cannot", and either they listed no
+// preferred dates (no preference = open) or this date is among the ones they listed.
+export const attendeesOn = (people, date) =>
+  people.filter((p) => !SLOTS.some((s) => isBlocked(p, date, s.id)) && (!p.prefDates?.length || p.prefDates.includes(date)));
+
 // How many of the dates have at least one slot marked "cannot" (fixed weekly marks included) and how many are untouched.
 // Untouched means available, so a person who only listed the days they CAN attend ends up with mostly "free" days.
 export function offSummary(p, dates) {
