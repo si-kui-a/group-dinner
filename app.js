@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
@@ -188,7 +188,7 @@ function renderResults() {
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
       <span class="seg">${chip("原價（不限時間）", viewMode === "late").replace("<button", '<button data-view="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, viewMode === "early").replace("<button", '<button data-view="early"')}${chip(NOON_LABEL, viewMode === "noon").replace("<button", '<button data-view="noon"')}</span>
     </div>
-    <p class="note-grey">半價只限餐點、須在 20:00 前吃完；2F 包廂只算 1 小時；${viewMode === "early" ? "上方推薦與前五組只列 20:00 前開始的時段，時間窗截在 20:00。" : viewMode === "noon" ? "13:00–18:00 進場免人頭費，但餐點不半價（官方未說明）。" : "目前檢視不限時間。"} 官方：18:00–20:00 進來餐點半價（原文是「進來」，是否須 20:00 前吃完待確認，本站先以吃完計）。</p>
+    <p class="note-grey">半價只限餐點、須在 20:00 前吃完；2F 包廂只算 1 小時；${viewMode === "early" ? "上方推薦與前五組只列 20:00 前開始的時段，時間窗截在 20:00。" : viewMode === "noon" ? "13:00–18:00 進場免人頭費，但餐點不半價（官方未說明），且 ${FOOD_FROM}:00 後才供餐。" : "目前檢視不限時間。"} 官方：18:00–20:00 進來餐點半價（原文是「進來」，是否須 20:00 前吃完待確認，本站先以吃完計）。</p>
     ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}
     <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
     <div class="chips">

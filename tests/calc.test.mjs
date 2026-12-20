@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
   FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, topPlans, pickTop, stayHours, slotWindow, upcoming, clock,
+  visitDates, CLOSED_DATES, FOOD_FROM, NOON_LABEL,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -579,4 +580,11 @@ test("noon entry: no head fee, food stays full price, shown by rankPlans and top
   assert.ok(topPlans(ppl, menu, { hours: 3, hostess: 0 }, 99).some((r) => r.noon));
   // early wins when both flags are set (noon never half-price)
   assert.equal(plan("2", ppl, menu, { hours: 3, early: true, noon: true, hostess: 0 }).noon, false);
+});
+
+test("official notice: Christmas dates are dropped from selectable dates; food starts at 15:00", () => {
+  assert.deepEqual(visitDates(["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]), ["2026-12-22", "2026-12-26"]);
+  assert.equal(Object.keys(CLOSED_DATES).length, 3);
+  assert.equal(FOOD_FROM, 15);
+  assert.ok(NOON_LABEL.includes("15:00"));
 });

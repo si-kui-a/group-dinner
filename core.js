@@ -12,7 +12,12 @@ export const SLOTS = [
 // Early-bird half price (food only) applies when the whole meal is FINISHED by this hour (not merely entered before it).
 export const FINISH_BY = 20;
 export const EARLY_LABEL = `${FINISH_BY}:00 前完食`; // single wording used by every screen
-export const NOON_LABEL = "13–18 進場（免人頭費）"; // official: no head fee when entering 13:00-18:00; food stays full price
+export const FOOD_FROM = 15; // official: food is served from 15:00, so a 13:00 entry cannot order food before then
+export const NOON_LABEL = `13–18 進場（免人頭費・${FOOD_FROM}:00 後供餐）`; // official: no head fee when entering 13:00-18:00; food stays full price
+// Official notice: 1F hall Christmas event, tables and rooms fully booked on these days ("請勿前來"). Single source for the date filter and its note.
+export const CLOSED_DATES = { "2026-12-23": 1, "2026-12-24": 1, "2026-12-25": 1 };
+export const CLOSED_NOTE = "12/23、24、25 一樓舞廳聖誕活動，桌子與包廂已被預約滿，店家請勿前來，故不列入可選日期。";
+export const visitDates = (dates) => dates.filter((d) => !CLOSED_DATES[d]);
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
 
