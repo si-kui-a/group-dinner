@@ -19,7 +19,8 @@ let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
 // Set only after the final submit succeeded; this nick can no longer be edited from this browser.
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
-let top5Cfg = { hostess: 0, mode: "late" }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
+let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
+let top5Cfg = { hostess: 0, ktv: false, mode: "late" }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
 let viewMode = "late"; // UI-only (never saved): "late" | "early" | "noon" — which entry the floor cards show
 const modeOf = (p) => (p.early ? "early" : p.noon ? "noon" : "late");
 let timer = null;
@@ -152,7 +153,7 @@ function renderResults() {
     }).join("")
     : "";
   const floorCards = ["2", "1"]
-    .map((f) => ({ r: plan(f, named, MENU, { ...cfg, early: viewMode === "early", noon: viewMode === "noon" }), l: plan(f, named, MENU, { ...cfg, early: false }) }))
+    .map((f) => ({ r: plan(f, named, MENU, { ...cfg, ktv: ktv1, early: viewMode === "early", noon: viewMode === "noon" }), l: plan(f, named, MENU, { ...cfg, ktv: ktv1, early: false }) }))
     .filter((x) => x.r)
     .sort((a, b) => a.r.perPerson - b.r.perPerson);
   const earlyN = named.reduce((s, p) => s + (p.early ? heads(p) : 0), 0);
@@ -162,7 +163,7 @@ function renderResults() {
   // No voters -> show a labelled example so the Top 5 area is never blank.
   const example = !named.length;
   const planPeople = example ? [{ nick: "範例", budget: 1500, hours: 3, early: true, floor: "2", dishes: MENU.slice(0, 3).map((m) => m.id) }] : named;
-  const plans5 = pickTop(topPlans(planPeople, MENU, { ...cfg, hostess: top5Cfg.hostess }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
+  const plans5 = pickTop(topPlans(planPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
 
   const tally = {};
   named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
@@ -186,13 +187,15 @@ function renderResults() {
     ${recommend}
     <div class="chips">
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
+      ${chip("1F 加 KTV 包廂", ktv1).replace("<button", '<button data-view-ktv="1"')}
       <span class="seg">${chip("原價（不限時間）", viewMode === "late").replace("<button", '<button data-view="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, viewMode === "early").replace("<button", '<button data-view="early"')}${chip(NOON_LABEL, viewMode === "noon").replace("<button", '<button data-view="noon"')}</span>
     </div>
-    <p class="note-grey">半價只限餐點、須在 20:00 前吃完；2F 包廂只算 1 小時；${viewMode === "early" ? "上方推薦與前五組只列 20:00 前開始的時段，時間窗截在 20:00。" : viewMode === "noon" ? "13:00–18:00 進場免人頭費，但餐點不半價（官方未說明），且 ${FOOD_FROM}:00 後才供餐。" : "目前檢視不限時間。"} 官方：18:00–20:00 進來餐點半價（原文是「進來」，是否須 20:00 前吃完待確認，本站先以吃完計）。</p>
+    <p class="note-grey">${viewMode === "early" ? "只列 20:00 前開始的時段，半價限餐點、須 20:00 前吃完。" : viewMode === "noon" ? `餐點不半價（官方未說明），${FOOD_FROM}:00 後才供餐。` : "不限時間，無半價。"}</p>
     ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}
     <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
     <div class="chips">
       ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", top5Cfg.hostess > 0).replace("<button", '<button data-top="hostess"')}
+      ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
       <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
     </div>
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
@@ -288,7 +291,12 @@ document.addEventListener("click", (e) => {
   if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
+    else if (b.dataset.top === "ktv") top5Cfg.ktv = !top5Cfg.ktv;
     else top5Cfg.mode = b.dataset.top;
+    return renderResults();
+  }
+  if (b.dataset.viewKtv) {
+    ktv1 = !ktv1;
     return renderResults();
   }
   if (b.dataset.view) {

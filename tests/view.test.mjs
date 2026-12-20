@@ -77,3 +77,17 @@ test("top5Card folds dishes past 6, shows diff vs #1, marks credit, lines sum to
     if (p.credit) assert.match(top5Card(p, 0, plans), /credit-pill">−/);
   }
 });
+
+test("planCard: 1F shows open table (no room fee) unless KTV room is on", () => {
+  const base = { floor: "1", early: false, n: 2, cap: 500, earlyCount: 2, hours: 3, roomRate: 600, roomName: "1F KTV 包廂", roomRaw: 0, headRaw: 0, hostessRaw: 0, hostessUnits: 0, fee: 0, credit: 0, total: 200, perPerson: 100, picked: [], skipped: [], voted: [], itemsSum: 0, head: 0, combos: [] };
+  assert.match(planCard({ r: { ...base, ktv: false }, l: null }, false), /開放桌（2 人）不收包廂費/);
+  assert.doesNotMatch(planCard({ r: { ...base, ktv: true, roomRaw: 1800 }, l: null }, false), /不收包廂費/);
+});
+
+test("app.js wiring: 1F KTV toggle is UI-only and reaches both plan sources", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(src, /ktv: ktv1/);
+  assert.match(src, /ktv: top5Cfg\.ktv/);
+  assert.doesNotMatch(src, /store\.save\([^)]*ktv/);
+});

@@ -14,10 +14,6 @@ export const FINISH_BY = 20;
 export const EARLY_LABEL = `${FINISH_BY}:00 前完食`; // single wording used by every screen
 export const FOOD_FROM = 15; // official: food is served from 15:00, so a 13:00 entry cannot order food before then
 export const NOON_LABEL = `13–18 進場（免人頭費・${FOOD_FROM}:00 後供餐）`; // official: no head fee when entering 13:00-18:00; food stays full price
-// Official notice: 1F hall Christmas event, tables and rooms fully booked on these days ("請勿前來"). Single source for the date filter and its note.
-export const CLOSED_DATES = { "2026-12-23": 1, "2026-12-24": 1, "2026-12-25": 1 };
-export const CLOSED_NOTE = "12/23、24、25 一樓舞廳聖誕活動，桌子與包廂已被預約滿，店家請勿前來，故不列入可選日期。";
-export const visitDates = (dates) => dates.filter((d) => !CLOSED_DATES[d]);
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
 
@@ -190,7 +186,7 @@ export function roomFee(floor, n) {
 }
 
 export const roomName = (floor, n) =>
-  floor === "2" ? (n <= 5 ? "小包" : n <= 10 ? "中包" : n <= 15 ? "大包" : "VIP") : n <= 10 ? "大舞廳 小座位區" : "大舞廳 大座位區"; // 1F is an open ballroom, not private rooms
+  floor === "2" ? (n <= 5 ? "小包" : n <= 10 ? "中包" : n <= 15 ? "大包" : "VIP") : "1F KTV 包廂"; // 1F open tables have no room fee; this name only shows when the optional 1F KTV room is on
 
 export const HOSTESS_MIN_1F = 6; // default 1F minimum (unconfirmed): 6 節 = 1 hour = 1560 per the venue reply
 export const HOSTESS_UNIT = { 1: 260, 2: 1800 }; // 1F per 10 minutes, 2F per 鐘
@@ -331,7 +327,7 @@ export function pickTop(list, limit = 5) {
   return list.filter((p) => chosen.has(p));
 }
 
-// cfg: { hours, early, noon, hostess } (noon = enter 13:00-18:00: no head fee, no half price) — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
+/// cfg: { hours, early, noon, hostess, ktv } (ktv = 1F only: add the dance hall's KTV room fee; open tables are free) (noon = enter 13:00-18:00: no head fee, no half price) — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
 export function plan(floor, people, menu, cfg) {
   const voters = people; // everyone counts on both floors
   const n = headCount(voters);
@@ -343,7 +339,8 @@ export function plan(floor, people, menu, cfg) {
   // Only 2F's official text limits the room fee to 1 hour in the pre-20:00 early-bird; 1F keeps its hours (ASSUMPTION).
   // Billed hours = the median "longest I can stay" (see stayHours).
   const hours = early && floor === "2" ? 1 : stayHours(voters);
-  const roomRaw = roomFee(floor, n) * hours;
+  const ktv = floor === "1" && !!cfg.ktv;
+  const roomRaw = floor === "1" && !ktv ? 0 : roomFee(floor, n) * hours;
   const room = withFee(roomRaw);
   // Official: entering 13:00-18:00 has no head fee (food stays full price); the evening head fee is 200 before the 10% fee.
   const noon = !!cfg.noon && !early;
@@ -382,7 +379,7 @@ export function plan(floor, people, menu, cfg) {
   return {
     ...feeRows(raws, picked),
     roomRaw, headRaw, hostessRaw,
-    floor, n, cap, hours, early, noon, earlyCount, room, roomRate: roomFee(floor, n), hostessUnits: units, roomName: roomName(floor, n), head, hostess, creditable, credit,
+    floor, n, cap, hours, early, noon, ktv, earlyCount, room, roomRate: roomFee(floor, n), hostessUnits: units, roomName: roomName(floor, n), head, hostess, creditable, credit,
     picked, skipped, combos, voted, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
     fixedOnly: total(0), // cost with no food at all
