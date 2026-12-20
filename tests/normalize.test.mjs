@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SLOTS, normalizePerson, heads, availability, topSlots, topPlans, rankPlans, stayHours, headCount, dateRange } from "../core.js";
 import { MENU } from "../menu-data.js";
+import { validNick } from "../view.js";
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -68,4 +69,20 @@ test("whole pipeline stays finite on garbage rooms", () => {
       assert.ok(rankPlans(people, MENU, c) !== undefined);
     }
   }
+});
+
+// The participant list is rendered through validNick: blank and bare "0" nicks (leftovers of bad rows) must never show.
+test("validNick drops empty, whitespace and lone 0 names", () => {
+  for (const bad of ["", " ", "\t", "0", " 0 ", null, undefined]) assert.equal(validNick(bad), false, JSON.stringify(bad));
+  for (const good of ["a", "10", "小明", "0a"]) assert.equal(validNick(good), true, good);
+});
+
+test("no garbage row survives as a rendered participant name", () => {
+  const r = rng(23);
+  const names = [];
+  for (let i = 0; i < 500; i++) names.push(normalizePerson({ ...garbage(r), nick: junk(r) }).nick);
+  names.push("", "0", "  0 ");
+  const shown = names.filter(validNick);
+  assert.ok(shown.length > 0);
+  assert.ok(shown.every((n) => n.trim() !== "" && n.trim() !== "0"));
 });
