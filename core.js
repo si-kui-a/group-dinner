@@ -227,8 +227,25 @@ export function feeRows(r, items) {
 
 export const RANGE_PCT = 0.15; // budget range = median ± 15%
 
+// Course group used for balance: 湯 (soups), 酒水 (kind=drink), 菜 (everything else). The menu has no dessert category.
+export const groupOf = (m) => (m.kind === "drink" ? "酒水" : m.cat === "風味湯品" ? "湯" : "菜");
+// Greedy fill within budget: most-wanted first. With `balanced`, a course group not yet taken wins only when the
+// vote counts tie, so balance never outranks how many people want a dish.
+function wantedFill(voted, fits, balanced) {
+  const taken = new Set(), out = [];
+  let sum = 0;
+  const rest = [...voted];
+  while (rest.length) {
+    rest.sort((a, b) => weight(b) - weight(a) || (balanced ? taken.has(groupOf(a)) - taken.has(groupOf(b)) : 0) || a.line - b.line || a.id.localeCompare(b.id));
+    const m = rest.shift();
+    if (!fits(sum + m.line)) continue;
+    out.push(m); sum += m.line; taken.add(groupOf(m));
+  }
+  return out;
+}
+
 // Top-N dish/drink combinations across both floors x early-bird (finish by 20:00) / regular (hostess as in cfg).
-// Each candidate is scored by budget fit (dominant) plus how many votes its items carry.
+// Score order: inside the budget range first, then how many people want each dish (agree), then course balance, then budget fit.
 // With no budget entered there is no range: status "none", ordered by votes then price.
 export function topPlans(people, menu, cfg, limit = 5) {
   const out = [];
@@ -243,7 +260,10 @@ export function topPlans(people, menu, cfg, limit = 5) {
       // 抵扣最佳化: cheapest per vote first until the 2F head fee credit is used up (1F has no credit -> same as 精簡版).
       const credit = [...r.voted].sort((a, b) => a.line / a.votes - b.line / b.votes || a.id.localeCompare(b.id));
       const upTo = (list, cap) => { const o = []; let s = 0; for (const m of list) { if (s >= cap) break; o.push(m); s += m.line; } return o; };
+      const fitsHi = (sum) => r.cap != null && planTotal(r, sum) <= Math.round(r.cap * r.n * (1 + RANGE_PCT));
       const sets = [
+        ["最多人想吃", wantedFill(r.voted, fitsHi, false)],
+        ["最多人想吃（均衡）", wantedFill(r.voted, fitsHi, true)],
         ["熱門全配", all],
         ["熱門餐點為主", [...foods, ...drinks.slice(0, 2)]],
         ["酒水為主", [...drinks, ...foods.slice(0, 2)]],
@@ -256,11 +276,17 @@ export function topPlans(people, menu, cfg, limit = 5) {
       const voteSum = r.voted.reduce((s, m) => s + m.votes, 0);
       for (const [label, items] of sets) {
         const key = items.map((m) => m.id).sort().join();
-        if (seen.has(key)) continue;
+        if (seen.has(key) || (!items.length && label !== "僅固定費用")) continue;
         seen.add(key);
         const sum = items.reduce((s, m) => s + m.line, 0);
         const total = planTotal(r, sum);
         const hits = items.reduce((s, m) => s + m.votes, 0);
+        // Priority 1: how many heads want each chosen dish (mean share; 1 = every dish wanted by everyone).
+        const agree = items.length ? hits / (items.length * r.n) : 0;
+        const unanimous = items.filter((m) => m.votes >= r.n).length;
+        // Priority 2: course-group balance, relative to the groups people actually voted for.
+        const have = new Set(r.voted.map(groupOf));
+        const balance = have.size ? new Set(items.map(groupOf)).size / have.size : 0;
         const budget = r.cap == null ? null : r.cap * r.n;
         const lo = budget == null ? null : Math.round(budget * (1 - RANGE_PCT));
         const hi = budget == null ? null : Math.round(budget * (1 + RANGE_PCT));
@@ -269,10 +295,11 @@ export function topPlans(people, menu, cfg, limit = 5) {
         const fit = budget == null ? 0 : Math.max(0, 1 - Math.abs(total - budget) / budget);
         out.push({
           ...feeRows(r, items), roomRaw: r.roomRaw, headRaw: r.headRaw, hostessRaw: r.hostessRaw,
-          label, floor, early, n: r.n, items, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
+          label, floor, early, n: r.n, items, agree, unanimous, balance, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
           drinkSum: items.filter((m) => m.kind !== "food").reduce((s, m) => s + m.line, 0), total, perPerson: Math.ceil(total / r.n), hits, status, lo, hi, over,
           overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, room: r.room, head: r.head, hostess: r.hostess, hours: r.hours, hostessUnits: r.hostessUnits, credit: r.creditable ? Math.min(r.head, sum) : 0,
-          score: (status === "ok" ? 2 : 0) + fit + hits / Math.max(1, voteSum),
+          score: (status === "ok" ? (total >= lo ? 4 : 2) : 0) + // inside lo..hi beats merely under hi
+ 2 * agree + 0.1 * Math.min(unanimous, 5) + 0.6 * balance + 0.4 * fit + 0.3 * hits / Math.max(1, voteSum),
         });
       }
     }
