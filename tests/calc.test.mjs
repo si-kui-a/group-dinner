@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
   FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, topPlans, pickTop, stayHours, slotWindow, upcoming, clock,
-  visitDates, CLOSED_DATES, FOOD_FROM, NOON_LABEL,
+  FOOD_FROM, NOON_LABEL,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -51,7 +51,7 @@ test("roomFee tiers at every boundary", () => {
   // 1F: small 600 up to 10 people (assumption: source gives no capacity), large 800 beyond
   const f1 = [[1, 600], [10, 600], [11, 800], [30, 800]];
   for (const [n, fee] of f1) assert.equal(roomFee("1", n), fee, `1F n=${n}`);
-  const names = [["2", 5, "小包"], ["2", 6, "中包"], ["2", 15, "大包"], ["2", 16, "VIP"], ["1", 10, "大舞廳 小座位區"], ["1", 11, "大舞廳 大座位區"]];
+  const names = [["2", 5, "小包"], ["2", 6, "中包"], ["2", 15, "大包"], ["2", 16, "VIP"], ["1", 10, "1F KTV 包廂"], ["1", 11, "1F KTV 包廂"]];
   for (const [f, n, name] of names) assert.equal(roomName(f, n), name, `${f}F n=${n}`);
 });
 
@@ -83,7 +83,7 @@ test("1F, 2 people: small room + head fee on top, budget uses the median", () =>
   // room 600*3=1800 -> 1980; head 400 -> 440; D 600 -> 660
   // mandatory 1F hostess 6 units = 1716; head fee is creditable: total = 1980 + 1716 + max(440, 660) = 4356 <= 8000 -> picked; per person 2178
   const ppl = [P("a", { floor: "1", budget: 3000, dishes: ["1-d"] }), P("b", { floor: "1", budget: 5000 })];
-  const r = plan("1", ppl, menu, {});
+  const r = plan("1", ppl, menu, { ktv: true });
   assert.equal(r.cap, 4000);
   assert.deepEqual([r.room, r.head, r.itemsSum, r.total, r.perPerson], [1980, 440, 660, 4356, 2178]);
   assert.equal(r.creditable, true);
@@ -99,7 +99,7 @@ test("hours: per-person stay, default 3, clamped to 1..3, billed = everyone's mi
   assert.equal(plan("2", one(1), menu, {}).room, 1320);
   // 1F small room 600/h: 1h -> 660, 3h (default / capped) -> 1980
   for (const [hours, room, h] of [[undefined, 1980, 3], [1, 660, 1], [3, 1980, 3], [9, 1980, 3]]) {
-    const r = plan("1", [P("a", { floor: "1", hours })], menu, {});
+    const r = plan("1", [P("a", { floor: "1", hours })], menu, { ktv: true });
     assert.deepEqual([r.room, r.hours], [room, h], `hours=${hours}`);
   }
   // the median stay is billed, regardless of floor choice or order: [3,2,3] -> 3, [1,2,3] -> 2
@@ -161,10 +161,10 @@ test("over budget: nothing picked, flagged", () => {
 
 test("exactly at budget is allowed; one dollar less is not", () => {
   // 1 person on 1F: room 1980 + mandatory hostess 1716 + max(head 220, D 660) -> 4356
-  const at = plan("1", [P("a", { floor: "1", budget: 4356, dishes: ["1-d"] })], menu, {});
+  const at = plan("1", [P("a", { floor: "1", budget: 4356, dishes: ["1-d"] })], menu, { ktv: true });
   assert.equal(at.total, 4356);
   assert.equal(at.picked.length, 1);
-  const under = plan("1", [P("a", { floor: "1", budget: 4355, dishes: ["1-d"] })], menu, {});
+  const under = plan("1", [P("a", { floor: "1", budget: 4355, dishes: ["1-d"] })], menu, { ktv: true });
   assert.equal(under.picked.length, 0);
 });
 
@@ -194,7 +194,7 @@ test("room size follows the head count on both floors", () => {
   for (const [n, f2, f1] of [[5, 1200, 600], [6, 1700, 600], [11, 2200, 800], [16, 3500, 800]]) {
     const g = group(n).map((p) => ({ ...p, hours: 1 }));
     assert.equal(plan("2", g, menu, {}).room, withFee(f2), `2F n=${n}`);
-    assert.equal(plan("1", g, menu, {}).room, withFee(f1), `1F n=${n}`);
+    assert.equal(plan("1", g, menu, { ktv: true }).room, withFee(f1), `1F n=${n}`); // 1F tiers apply once the KTV room is picked
   }
 });
 
@@ -406,12 +406,12 @@ test("rankPlans: both floors always listed from all 3 people, cheapest share fir
   // 1F: room 600*3*1.1=1980 + head 660 + mandatory hostess 1716 = 4356 -> 1452 each.
   // 2F late: 3960 + 660 = 4620 -> 1540 each.
   const people = [P("a", { budget: 99999 }), P("b", { budget: 99999 }), P("c", { floor: "1", budget: 99999 })];
-  const r = rankPlans(people, menu, { hours: 3, early: false, hostess: 0 }).filter((x) => !x.noon);
+  const r = rankPlans(people, menu, { hours: 3, early: false, hostess: 0, ktv: true }).filter((x) => !x.noon);
   // nobody accepted 20:00-before entry -> no early plans are listed at all
   assert.deepEqual(r.map((x) => [x.floor, x.early, x.total, x.perPerson]), [["1", false, 4356, 1452], ["2", false, 4620, 1540]]);
   assert.ok(r.every((x) => x.n === 3));
   // one person accepts -> both floors' early plans appear (1F early: food-only discount, no dishes picked so same total)
-  const withEarly = rankPlans([{ ...people[0], early: true }, people[1], people[2]], menu, { hostess: 0 }).filter((x) => !x.noon);
+  const withEarly = rankPlans([{ ...people[0], early: true }, people[1], people[2]], menu, { hostess: 0, ktv: true }).filter((x) => !x.noon);
   const key = (x) => `${x.floor}${x.early ? "e" : "l"}:${x.total}:${x.perPerson}:${x.earlyCount}`;
   assert.deepEqual(withEarly.map(key).sort(), ["1e:4356:1452:1", "1l:4356:1452:1", "2e:1980:660:1", "2l:4620:1540:1"]);
   assert.equal(withEarly[0].floor + withEarly[0].early, "2true");
@@ -502,7 +502,7 @@ test("plan exposes the hourly room rate and hostess units for the fee table", ()
   const r = plan("2", [P("a"), P("b"), P("c")], menu, { hours: 3, hostess: 1 });
   assert.equal(r.roomRate, 1200); // 2F, up to 5 heads
   assert.equal(r.hostessUnits, 1);
-  const r1 = plan("1", [P("a"), P("b")], menu, { hours: 3, hostess: 0 });
+  const r1 = plan("1", [P("a"), P("b")], menu, { hours: 3, hostess: 0, ktv: true });
   assert.equal(r1.roomRate, 600); // 1F, up to 10 heads
   assert.equal(r1.hostessUnits, 6); // 1F default minimum is 6 units (1 hour), unconfirmed
 });
@@ -582,9 +582,11 @@ test("noon entry: no head fee, food stays full price, shown by rankPlans and top
   assert.equal(plan("2", ppl, menu, { hours: 3, early: true, noon: true, hostess: 0 }).noon, false);
 });
 
-test("official notice: Christmas dates are dropped from selectable dates; food starts at 15:00", () => {
-  assert.deepEqual(visitDates(["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]), ["2026-12-22", "2026-12-26"]);
-  assert.equal(Object.keys(CLOSED_DATES).length, 3);
+test("official notice: food starts at 15:00; 1F open tables have no room fee unless the KTV room is picked", () => {
+  const ppl = [{ nick: "a", budget: 2000, hours: 3, dishes: [] }];
+  assert.equal(plan("1", ppl, menu, { hours: 3 }).room, 0);
+  assert.equal(plan("1", ppl, menu, { hours: 3, ktv: true }).room, 1980);
+  assert.equal(plan("2", ppl, menu, { hours: 3, ktv: true }).ktv, false); // ktv only means something on 1F
   assert.equal(FOOD_FROM, 15);
   assert.ok(NOON_LABEL.includes("15:00"));
 });
