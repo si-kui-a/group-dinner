@@ -393,3 +393,13 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .cal-long { display: none; }
   .cal-day { font-size: .66rem; padding: 4px 1px; }
 }
+
+/* Plan filter row: the 5 toggles share one height; wrap on desktop, swipe row on phones. */
+.chips.plan-filter { flex-wrap: wrap; gap: 8px; }
+.chips.plan-filter .chip { min-height: 36px; height: 36px; padding: 0 14px; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; }
+.chips.plan-filter .seg { flex-wrap: nowrap; gap: 8px; }
+.recommend .st { margin: 0 2px; }
+@media (max-width: 639px) {
+  .chips.plan-filter { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+  .chips.plan-filter .chip, .chips.plan-filter .seg { flex: 0 0 auto; }
+}

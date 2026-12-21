@@ -156,7 +156,7 @@ function renderResults() {
   const slots5 = named.length ? topSlots(rows, named, 5, viewMode === "early" ? FINISH_BY : Infinity) : [];
   const who = (nick) => esc(nick) + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
   const lateNote = (x) => (x.notEarly.length ? `・<span class="tag">無法在 20:00 前完食 ${x.notEarly.reduce((t, n) => t + heads(named.find((p) => p.nick === n)), 0)} 人</span>：${x.notEarly.filter(validNick).map(who).join("、")}` : "");
-  const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）；${slots5[0].blocked.length ? `${slots5[0].lostHeads} 人不行：${slots5[0].blocked.filter(validNick).map(who).join("、")}` : "全員可"}${lateNote(slots5[0])}</p>` : "";
+  const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）；${slots5[0].blocked.length ? `<span class="st st-miss">${slots5[0].lostHeads} 人不行</span> ${slots5[0].blocked.filter(validNick).map(who).join("、")}` : "全員可"}${lateNote(slots5[0])}</p>` : "";
   // Two-line slot card: date + status pill, then the "who can't" / "not there by 20:00" notes.
   const top5 = named.length
     ? slots5.map((x, i) => {
@@ -217,15 +217,15 @@ function renderResults() {
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div></details>
     <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
     ${recommend}
-    <div class="chips">
+    <div class="chips plan-filter">
       ${chip("2F 預設含公關 1 鐘", cfg.hostess !== 0).replace("<button", '<button data-cfg="hostess"')}
       ${chip("1F 加 KTV 包廂", ktv1).replace("<button", '<button data-view-ktv="1"')}
       <span class="seg">${chip("原價（不限時間）", viewMode === "late").replace("<button", '<button data-view="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, viewMode === "early").replace("<button", '<button data-view="early"')}${chip(NOON_LABEL, viewMode === "noon").replace("<button", '<button data-view="noon"')}</span>
     </div>
-    <p class="note-grey">${viewMode === "early" ? "只列 20:00 前開始的時段，半價限餐點、須 20:00 前吃完。" : viewMode === "noon" ? `餐點不半價（官方未說明），${FOOD_FROM}:00 後才供餐。` : "不限時間，無半價。"}</p>
+    ${viewMode === "late" ? "" : `<p class="note-grey">${viewMode === "early" ? "只列 20:00 前開始的時段，半價限餐點、須 20:00 前吃完。" : `餐點不半價（官方未說明），${FOOD_FROM}:00 後才供餐。`}</p>`}
     ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}
     <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
-    <div class="chips">
+    <div class="chips plan-filter">
       ${chip("2F 預設含公關 1 鐘", top5Cfg.hostess !== 0).replace("<button", '<button data-top="hostess"')}
       ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
       <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
