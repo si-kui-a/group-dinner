@@ -348,3 +348,17 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .menu-tools .chip, #floorPick .chip { flex: 0 0 auto; }
 @media (min-width: 601px) { .menu-tools, #floorPick { flex-wrap: wrap; overflow-x: visible; } }
 @media (max-width: 600px) { .top-card tr.zero { display: none; } }
+
+/* Top 5 / calendar capsule toggle and whole-period calendar */
+.seg.cap { display: inline-flex; gap: 0; padding: 3px; border-radius: var(--radius-pill); background: var(--bg-soft); border: 1px solid var(--blue-border); margin: .2rem 0 .4rem; }
+.seg.cap .chip { border: 0; box-shadow: none; background: transparent; }
+.seg.cap .chip[aria-pressed=true] { background: #fff; color: var(--blue-deep); box-shadow: 0 1px 4px rgba(91, 156, 230, .25); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-wd { text-align: center; font-size: .75rem; color: var(--text-muted); }
+.cal-day { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; min-height: 58px; border: 1px solid #CFE3FF; border-radius: 10px; background: #fff; color: var(--text-main); font: inherit; font-size: .72rem; cursor: pointer; line-height: 1.25; }
+.cal-day b { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.cal-day[aria-pressed=true] { border-color: var(--blue-deep); background: var(--bg-soft); }
+.cal-off { color: #4A82C4; font-weight: 700; }
+.cal-early { color: var(--text-muted); }
+.cal-ok { color: #3f8f73; }
+.cal-detail { margin-top: 8px; padding: 8px 12px; border: 1.5px solid #CFE3FF; border-radius: 14px; background: #fff; }
