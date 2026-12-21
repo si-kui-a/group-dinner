@@ -137,6 +137,122 @@ export const commonDays = (rows) =>
     .map((r) => ({ date: r.date, slots: r.slots.filter((s) => !s.blocked.length).map((s) => s.id) }))
     .filter((r) => r.slots.length);
 
+// Fallback for "nobody-blocked slot exists for everyone": split the people into two groups that each share at least one slot.
+// opts.organizer (nick, case-insensitive): the host is in BOTH groups, so every group slot must also be free for the host
+// and the host's heads count on both sides. opts.menu (+ opts.cfg): also price each group (cheapest-first plan whose mode
+// fits the group's slots) so the split can prefer cheaper shares and dishes more people want.
+// Ranking, best first: even heads (a gap of 1 is as good as 0) > hearts met inside each group > lower per-head share
+// (NT$50 tiers) > dish agreement > more shared slots > earlier slot. People who share no slot with the host (or are blocked
+// everywhere) cannot join a group and land in `leftOut`. Exhaustive over 2^(n-1) splits, so n is capped (`null` above it).
+// opts.extras: more nicks present in both groups (see below). Result also has shared, candidates, extrasDropped.
+// Result: { groups: [{ nicks, heads, hearts, plan, slots, days: [{ date, hearts, ranges: [[start, end]] }] }], leftOut, organizer, organizerMissing, organizerBlocked }.
+export const SPLIT_MAX_PEOPLE = 18;
+export const SPLIT_PRICED = 30; // only the best cheap-ranked splits are priced (pricing a plan is the slow step)
+const SHARE_TIER = 50;
+export function splitTwoGroups(people, dates, opts = {}) {
+  const bit = (di, si) => 1n << BigInt(di * SLOTS.length + si);
+  const freeMask = (p) => {
+    let m = 0n;
+    dates.forEach((d, di) => SLOTS.forEach((s, si) => { if (!isBlocked(p, d, s.id)) m |= bit(di, si); }));
+    return m;
+  };
+  const want = String(opts.organizer || "").trim().toLowerCase();
+  const org = want ? people.find((p) => String(p.nick).toLowerCase() === want) || null : null;
+  const orgOnly = org ? freeMask(org) : -1n; // -1n = all ones: identity for AND
+  // opts.extras (nicks): more people present in BOTH groups. Like the host, a group slot must be free for them, so a
+  // shared person only ever counts on days they are free. An extra who would leave no common slot is skipped (extrasDropped).
+  let orgMask = orgOnly;
+  const shared = org ? [org] : [];
+  const extrasDropped = [];
+  (opts.extras || []).forEach((nick) => {
+    const x = people.find((p) => String(p.nick).toLowerCase() === String(nick).trim().toLowerCase());
+    if (!x || shared.includes(x)) return;
+    const m = orgMask & freeMask(x);
+    if (m) { shared.push(x); orgMask = m; } else extrasDropped.push(x.nick);
+  });
+  const base = { organizer: org ? org.nick : null, organizerMissing: !!want && !org, organizerBlocked: false, shared: shared.map((p) => p.nick), extrasDropped };
+  const dayMaskOf = (p) => dates.reduce((m, d, di) => (p.prefDates?.includes(d) ? m | (1n << BigInt(di)) : m), 0n);
+  const rest = people.filter((p) => !shared.includes(p));
+  const all = rest.map((p) => ({ p, nick: p.nick, heads: heads(p), mask: freeMask(p) & orgMask, pref: dayMaskOf(p) }));
+  const pool = all.filter((x) => x.mask);
+  const leftOut = all.filter((x) => !x.mask).map((x) => x.nick);
+  // Who could be added as an extra: free at least once together with the host (before any extra narrows the slots).
+  base.candidates = rest.filter((p) => freeMask(p) & orgOnly).map((p) => p.nick).concat(shared.slice(org ? 1 : 0).map((p) => p.nick));
+  if (org && !orgOnly) return { groups: [], leftOut: all.map((x) => x.nick), ...base, organizerBlocked: true };
+  const n = pool.length;
+  if (n > SPLIT_MAX_PEOPLE) return null;
+  if (n < 2 && extrasDropped.length + shared.length > (org ? 1 : 0)) return { groups: [], leftOut, ...base };
+  if (n < 2) return null;
+  const orgHeads = shared.reduce((t, p) => t + heads(p), 0);
+  const full = (1 << n) - 1;
+  const common = new Array(1 << n); // common[S] = slots free for every member of subset S (and the host)
+  common[0] = orgMask;
+  for (let s = 1; s <= full; s++) {
+    const low = s & -s;
+    common[s] = common[s ^ low] & pool[31 - Math.clz32(low)].mask;
+  }
+  const headsOf = (s) => orgHeads + pool.reduce((t, x, i) => t + (s & (1 << i) ? x.heads : 0), 0);
+  const ones = (m) => { let c = 0; for (; m; m >>= 1n) if (m & 1n) c++; return c; };
+  const first = (m) => { let i = 0; for (; !(m & 1n); m >>= 1n) i++; return i; };
+  const dayBits = (m) => dates.reduce((r, _, di) => (((m >> BigInt(di * SLOTS.length)) & ((1n << BigInt(SLOTS.length)) - 1n)) ? r | (1n << BigInt(di)) : r), 0n);
+  // Heads in the group (host included) with at least one heart on a day the group can actually meet.
+  const heartsOf = (s) => {
+    const days = dayBits(common[s]);
+    return shared.reduce((t, p) => t + (p.prefDates?.length && dayMaskOf(p) & days ? heads(p) : 0), 0) + pool.reduce((t, x, i) => t + (s & (1 << i) && x.pref & days ? x.heads : 0), 0);
+  };
+  const cands = [];
+  for (let a = 1; a < full; a += 2) { // person 0 is always in group A: each split is tried once
+    const b = full ^ a;
+    if (!b || !common[a] || !common[b]) continue;
+    const gap = Math.abs(headsOf(a) - headsOf(b));
+    cands.push({ a, b, even: -Math.max(0, gap - 1), hearts: heartsOf(a) + heartsOf(b), slots: ones(common[a]) + ones(common[b]), early: -Math.min(first(common[a]), first(common[b])) });
+  }
+  if (!cands.length) return { groups: [], leftOut, ...base };
+  const members = (s) => [...shared, ...pool.filter((_, i) => s & (1 << i)).map((x) => x.p)];
+  // Cheapest-fitting plan for a group: only modes its shared slots allow (13–18 entry = noon, any slot before 20:00 = early bird).
+  const priceOf = (s) => {
+    if (!opts.menu) return null;
+    const ids = new Set();
+    for (let di = 0; di < dates.length; di++) SLOTS.forEach((sl, si) => { if (common[s] & bit(di, si)) ids.add(sl.id); });
+    const ok = (r) => (r.noon ? ids.has("noon") : r.early ? ids.has("noon") || ids.has("early") : true);
+    const r = topPlans(members(s), opts.menu, opts.cfg || {}, 99).filter(ok).sort((x, y) => y.score - x.score)[0];
+    return r ? { mode: r.noon ? "noon" : r.early ? "early" : "late", floor: r.floor, perPerson: r.perPerson, agree: r.agree, label: r.label } : null;
+  };
+  const rank = (c) => [c.even, c.hearts, c.cost ?? 0, c.agree ?? 0, c.slots, c.early];
+  cands.sort((x, y) => cmp(rank(y), rank(x)));
+  let best = cands[0];
+  if (opts.menu) {
+    const top = cands.slice(0, SPLIT_PRICED);
+    top.forEach((c) => {
+      c.pa = priceOf(c.a); c.pb = priceOf(c.b);
+      const per = Math.max(c.pa?.perPerson ?? 0, c.pb?.perPerson ?? 0);
+      c.cost = -Math.ceil(per / SHARE_TIER);
+      c.agree = Math.round(10 * Math.min(c.pa?.agree ?? 0, c.pb?.agree ?? 0));
+    });
+    top.sort((x, y) => cmp(rank(y), rank(x)));
+    best = top[0];
+  }
+  const describe = (s, plan) => {
+    const m = common[s];
+    const mine = members(s);
+    const days = [];
+    dates.forEach((d, di) => {
+      const ranges = [];
+      SLOTS.forEach((sl, si) => {
+        if (!(m & bit(di, si))) return;
+        const last = ranges[ranges.length - 1];
+        if (last && last[1] === sl.start) last[1] = sl.end;
+        else ranges.push([sl.start, sl.end]);
+      });
+      if (ranges.length) days.push({ date: d, ranges, hearts: mine.reduce((t, p) => t + (p.prefDates?.includes(d) ? heads(p) : 0), 0) });
+    });
+    const slots = SLOTS.filter((sl, si) => dates.some((_, di) => m & bit(di, si))).map((sl) => sl.id); // slot ids the group can meet in (Top 5 mode filter)
+    return { nicks: mine.map((p) => p.nick), heads: headsOf(s), hearts: heartsOf(s), plan: plan ?? null, slots, days };
+  };
+  return { groups: [describe(best.a, best.pa), describe(best.b, best.pb)], leftOut, ...base };
+}
+const cmp = (x, y) => { for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+
 // Top date+slot combos, weighted so attendance always comes first: score = attendees * (total + 1) + hearts.
 // A heart is worth less than one extra attendee (hearts on a day never exceed total heads), so hearts only break ties. Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
 // beforeHour: only slots that start before it (early-bird view passes FINISH_BY: a meal can only be finished by 20:00 if it starts earlier).
