@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayOffGroups, normalizePerson } from "../core.js";
+import { dayOffGroups, normalizePerson, splitTwoGroups } from "../core.js";
 import { calendarHtml, calendarDetail, calTier } from "../view.js";
 
 const ALL = ["noon", "early", "eve"];
@@ -52,11 +52,32 @@ test("calendarDetail shows an attendee summary on the same headcount basis", () 
   assert.match(calendarDetail("2027-01-05", g, (n) => n, undefined, 6), /全時段可出席 <b>1<\/b>／6 人/);
 });
 
-test("日期優先 wording: ranking labelled, one denominator, no bare 可成行時段", async () => {
+const D = "2027-01-05";
+const only = (nick, free) => normalizePerson({ nick, offDates: { [D]: ALL.filter((s) => s !== free) } });
+
+test("splitTwoGroups splits into two groups with their own common ranges", () => {
+  const r = splitTwoGroups([only("甲", "noon"), only("乙", "noon"), only("丙", "eve"), only("丁", "eve")], [D]);
+  assert.equal(r.groups.length, 2);
+  const [a, b] = r.groups;
+  assert.deepEqual(a.nicks, ["甲", "乙"]);
+  assert.deepEqual(a.days, [{ date: D, ranges: [[13, 18]] }]);
+  assert.deepEqual(b.nicks, ["丙", "丁"]);
+  assert.deepEqual(b.days, [{ date: D, ranges: [[20, 23]] }]);
+  assert.deepEqual(r.leftOut, []);
+});
+
+test("splitTwoGroups lists people with no free slot and refuses tiny or huge pools", () => {
+  const r = splitTwoGroups([only("甲", "noon"), only("乙", "eve"), normalizePerson({ nick: "全不行", offDates: { [D]: ALL } })], [D]);
+  assert.deepEqual(r.leftOut, ["全不行"]);
+  assert.equal(r.groups.length, 2);
+  assert.equal(splitTwoGroups([only("甲", "noon")], [D]), null);
+  const many = Array.from({ length: 19 }, (_, i) => only(`p${i}`, "noon"));
+  assert.equal(splitTwoGroups(many, [D]), null);
+});
+
+test("results show the split box and no longer the date-first block", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(src, /最佳候選時段/);
-  assert.doesNotMatch(src, /可成行時段/);
-  assert.match(src, /\$\{bestDay\.out\}\/\$\{total\} 人不行/);
-  assert.match(src, /class="pref-cap"/);
+  assert.match(src, /class="split-box"/);
+  assert.doesNotMatch(src, /date-first|最佳候選時段|pref-cap/);
 });

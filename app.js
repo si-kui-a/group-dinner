@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { calendarHtml, calendarDetail, esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
@@ -187,23 +187,24 @@ function renderResults() {
   const dayLabel = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）`;
   // One headcount basis for every "N 人不行" in this block: the same valid-nick list, anyone blocked in any slot that day.
   const validNamed = named.filter((p) => validNick(p.nick));
-  const outHeads = (d) => { const g = dayOffGroups(validNamed, d); return g.offN + g.earlyN + g.lateN; };
   const tally = {};
   named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
-  const prefList = Object.entries(tally).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
-  const pref = prefList.length
-    ? `<h3>最期望的日期</h3><p class="pref-note note-grey">依 ♡ 票數排序，同票依日期先後。</p><p class="pref-caps">${prefList.map(([d, c]) => { const o = outHeads(d); return `<span class="pref-cap">${dayLabel(d)} <span class="hv"><span aria-hidden="true">♡</span>${c}</span>${o ? ` <small>${o}/${total} 人不行</small>` : " <small>全員可</small>"}</span>`; }).join("")}</p>`
-    : "";
 
-  // Date first: the day the most people can actually attend (attendeesOn), hearts only break ties.
-  const bestDay = prefDays
-    .map((d) => ({ d, out: outHeads(d), hearts: tally[d] || 0 }))
-    .sort((x, y) => x.out - y.out || y.hearts - x.hearts || x.d.localeCompare(y.d))[0];
-  const bs = slots5[0];
-  const dateFirst = !named.length ? "" : `<section class="date-first"><h3>日期優先</h3>${bestDay ? `<p class="best-day">最高可能成行：<b>${dayLabel(bestDay.d)}</b>　${bestDay.out ? `${bestDay.out}/${total} 人不行` : `全員可（0/${total} 人不行）`}・♡ ${bestDay.hearts}</p><p class="note-grey">排序：不行人數少 → ♡ 票數多 → 日期早。</p>` : ""}${bs ? `<p class="best-slot">最佳候選時段：<b>${when(bs)}</b>（${bs.blocked.length ? `${bs.lostHeads}/${total} 人不行，` : ""}可出席 ${total - bs.lostHeads}/${total} 人${bs.blocked.length ? "，尚未全員到齊" : "，全員可"}）</p><p class="note-grey">排序：可出席人數多 → ♡ 票數多 → 不行人數少 → 日期早。</p>` : ""}${pref}</section>`;
+  // No slot works for everyone -> propose at most two groups that each share dates and hours (core.splitTwoGroups).
+  const range = (r) => `${clock(r[0])}–${clock(r[1])}`;
+  const hoursOf = (day) => day.ranges.reduce((s, r) => s + r[1] - r[0], 0);
+  const groupCard = (g, i) => {
+    const days = [...g.days].sort((a, b) => hoursOf(b) - hoursOf(a) || a.date.localeCompare(b.date)).slice(0, 5);
+    return `<div class="split-group"><p><b>${"AB"[i]} 組・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p><p class="note-grey">共同可行 ${g.days.length} 天${g.days.length > days.length ? `，列出時段最長的 ${days.length} 天` : ""}</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}</li>`).join("")}</ul></div>`;
+  };
+  const split = named.length && !days.length ? splitTwoGroups(validNamed, dates) : null;
+  const splitBox = !split ? ""
+    : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${split.groups.length
+      ? `<p class="note-grey">已自動分成兩組，各組取共同可行的日期與時段；先讓較小的一組人數最多，其次共同時段最多，再比日期早。</p>${split.groups.map(groupCard).join("")}`
+      : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">所有時段都標了不行、無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
   const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
   setHtmlKeepOpen($("results"), `
-    ${dateFirst}
+    ${splitBox}
     <h3>參與者（${total}）</h3>
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>

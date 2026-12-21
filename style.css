@@ -331,11 +331,13 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .scroll-fab button:hover { background: var(--pink-soft); }
 .scroll-fab button:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; }
 
-/* Date-first block at the top of the results */
-.date-first { border: 1px solid #5B9EE8; background: #F2F8FF; border-radius: 10px; padding: 4px 14px 10px; margin: 8px 0 14px; }
-.date-first h3 { margin-top: 8px; }
-.date-first .best-day { font-size: 16.5px; margin: 6px 0; }
-.date-first .best-day b { color: #2F6FBF; }
+/* No common slot: two-group suggestion at the top of the results. Right/bottom padding clears the dashed frame. */
+.split-box { border: 1px solid #5B9EE8; background: #F2F8FF; border-radius: 10px; padding: 4px 18px 18px 14px; margin: 8px 0 14px; }
+.split-box h3 { margin-top: 8px; }
+.split-box .note-grey { margin: 2px 0 6px; }
+.split-group { margin: 10px 0 0; }
+.split-group p { margin: 2px 0; }
+.split-group .split-days { margin: 4px 0 0; }
 .fold > summary { cursor: pointer; font-weight: 600; margin: 12px 0 6px; }
 /* PR3 layout: safe area, sticky jump bar, folded runner-up combos, zero-fee rows */
 body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
@@ -363,12 +365,6 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .cal-ok { color: #3f8f73; }
 .cal-detail { margin-top: 8px; padding: 8px 12px; border: 1.5px solid #CFE3FF; border-radius: 14px; background: #fff; }
 
-/* 日期優先 polish: inner padding clears the dashed frame; capsule row for the preferred dates */
-.date-first { padding: 4px 18px 18px 14px; }
-.date-first .note-grey { margin: 2px 0 6px; }
-.pref-caps { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; }
-.pref-cap { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--blue-border); border-radius: var(--radius-pill); background: #fff; font-size: .85rem; font-variant-numeric: tabular-nums; }
-.pref-cap small { color: var(--text-muted); }
 /* view switcher: equal 34px capsules, one line */
 .seg.cap { flex-wrap: nowrap; max-width: 100%; }
 .seg.cap .chip { min-height: 34px; height: 34px; padding: 0 14px; white-space: nowrap; display: inline-flex; align-items: center; }

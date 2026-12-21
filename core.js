@@ -137,6 +137,61 @@ export const commonDays = (rows) =>
     .map((r) => ({ date: r.date, slots: r.slots.filter((s) => !s.blocked.length).map((s) => s.id) }))
     .filter((r) => r.slots.length);
 
+// Fallback for "nobody-blocked slot exists for everyone": split the people into at most two groups that each share
+// at least one slot. Everyone is placed in one of the two groups; best split = biggest smaller group (so neither
+// dinner is a lone person), then most shared slots, then earliest shared slot. People blocked in every slot cannot
+// join any group and are returned in `leftOut`. Exhaustive over 2^(n-1) splits, so n is capped (`null` above it).
+// Result: { groups: [{ nicks, heads, days: [{ date, ranges: [[startHour, endHour]] }] }], leftOut: [nick] }.
+export const SPLIT_MAX_PEOPLE = 18;
+export function splitTwoGroups(people, dates) {
+  const bit = (di, si) => 1n << BigInt(di * SLOTS.length + si);
+  const freeMask = (p) => {
+    let m = 0n;
+    dates.forEach((d, di) => SLOTS.forEach((s, si) => { if (!isBlocked(p, d, s.id)) m |= bit(di, si); }));
+    return m;
+  };
+  const all = people.map((p) => ({ nick: p.nick, heads: heads(p), mask: freeMask(p) }));
+  const pool = all.filter((x) => x.mask);
+  const leftOut = all.filter((x) => !x.mask).map((x) => x.nick);
+  const n = pool.length;
+  if (n < 2 || n > SPLIT_MAX_PEOPLE) return null;
+  const full = (1 << n) - 1;
+  const common = new Array(1 << n); // common[S] = slots free for every member of subset S
+  common[0] = -1n; // all ones: identity for AND
+  for (let s = 1; s <= full; s++) {
+    const low = s & -s;
+    common[s] = common[s ^ low] & pool[31 - Math.clz32(low)].mask;
+  }
+  const headsOf = (s) => pool.reduce((t, x, i) => t + (s & (1 << i) ? x.heads : 0), 0);
+  const ones = (m) => { let c = 0; for (; m; m >>= 1n) if (m & 1n) c++; return c; };
+  const first = (m) => { let i = 0; for (; !(m & 1n); m >>= 1n) i++; return i; };
+  let best = null;
+  for (let a = 1; a < full; a += 2) { // person 0 is always in group A: each split is tried once
+    const b = full ^ a;
+    if (!b || !common[a] || !common[b]) continue;
+    const key = [Math.min(headsOf(a), headsOf(b)), ones(common[a]) + ones(common[b]), -Math.min(first(common[a]), first(common[b]))];
+    if (!best || cmp(key, best.key) > 0) best = { a, b, key };
+  }
+  if (!best) return { groups: [], leftOut };
+  const describe = (s) => {
+    const m = common[s];
+    const days = [];
+    dates.forEach((d, di) => {
+      const ranges = [];
+      SLOTS.forEach((sl, si) => {
+        if (!(m & bit(di, si))) return;
+        const last = ranges[ranges.length - 1];
+        if (last && last[1] === sl.start) last[1] = sl.end;
+        else ranges.push([sl.start, sl.end]);
+      });
+      if (ranges.length) days.push({ date: d, ranges });
+    });
+    return { nicks: pool.filter((_, i) => s & (1 << i)).map((x) => x.nick), heads: headsOf(s), days };
+  };
+  return { groups: [describe(best.a), describe(best.b)], leftOut };
+}
+const cmp = (x, y) => { for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+
 // Top date+slot combos, weighted so attendance always comes first: score = attendees * (total + 1) + hearts.
 // A heart is worth less than one extra attendee (hearts on a day never exceed total heads), so hearts only break ties. Ties: fewer blocked heads, then the day with fewer blocked heads overall, then earliest date, then slot time.
 // beforeHour: only slots that start before it (early-bird view passes FINISH_BY: a meal can only be finished by 20:00 if it starts earlier).
