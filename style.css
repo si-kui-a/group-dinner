@@ -325,7 +325,7 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .sc-box [data-sc-act=share]::before { content: "↗"; }
 
 /* Floating jump-to-top/bottom buttons */
-.scroll-fab { position: fixed; right: max(.75rem, env(safe-area-inset-right)); bottom: max(1.25rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: .5rem; z-index: 40; }
+.scroll-fab { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(88px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: .5rem; z-index: 30; }
 .scroll-fab button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--pink-deep); background: rgba(255,255,255,.92); color: var(--pink-deep); font-size: 1.2rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(67,91,120,.18); }
 .scroll-fab button[hidden] { display: none; }
 .scroll-fab button:hover { background: var(--pink-soft); }
@@ -337,3 +337,14 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .date-first .best-day { font-size: 16.5px; margin: 6px 0; }
 .date-first .best-day b { color: #2F6FBF; }
 .fold > summary { cursor: pointer; font-weight: 600; margin: 12px 0 6px; }
+/* PR3 layout: safe area, sticky jump bar, folded runner-up combos, zero-fee rows */
+body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.jump-bar { position: sticky; top: 0; z-index: 20; display: flex; gap: .4rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -.2rem; padding: .5rem .2rem; background: rgba(255, 255, 255, .92); backdrop-filter: blur(6px); }
+.jump-bar::-webkit-scrollbar { display: none; }
+.jump-bar a { flex: 0 0 auto; padding: .35rem .8rem; border-radius: 999px; background: #EEF6FF; color: var(--blue-deep); font-size: .88rem; text-decoration: none; white-space: nowrap; }
+#s-nick, #when, #s-floor, #s-menu, #s-submit, #s-results { scroll-margin-top: 3.4rem; }
+.combo-fold > summary small { display: block; font-weight: 400; color: var(--text-sub, #738FAD); font-size: .85rem; }
+.menu-tools, #floorPick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.menu-tools .chip, #floorPick .chip { flex: 0 0 auto; }
+@media (min-width: 601px) { .menu-tools, #floorPick { flex-wrap: wrap; overflow-x: visible; } }
+@media (max-width: 600px) { .top-card tr.zero { display: none; } }

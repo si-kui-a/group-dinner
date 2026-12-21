@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { MENU } from "../menu-data.js";
 import { topPlans } from "../core.js";
 import { top5Card, esc, planCard, validNick } from "../view.js";
@@ -37,6 +38,8 @@ test("runner-up combos are collapsed with a diff pill row and a full-menu toggle
   assert.match(html, /第 2 組/);
   assert.match(html, /展開完整菜單（8 項）/);
   assert.match(html, /差異/);
+  // PR3: runner-ups sit inside one summary line that already shows each per-person figure
+  assert.match(html, /<details class="combo-fold"><summary>其他高票組合（1 組[^<]*<small>第 2 組每人 150<\/small>/);
   assert.doesNotMatch(html, /<details class="dish-fold" open/);
   assert.equal((html.match(/<span class="tag">/g) || []).length, 6 + 8);
 });
@@ -76,6 +79,15 @@ test("top5Card folds dishes past 6, shows diff vs #1, marks credit, lines sum to
     assert.equal(p.roomRaw + p.headRaw + p.hostessRaw + p.foodRaw + p.drinkRaw + p.fee - (p.credit || 0), p.total);
     if (p.credit) assert.match(top5Card(p, 0, plans), /credit-pill">−/);
   }
+});
+
+test("top5Card marks 0-yuan fee rows so mobile CSS can hide them; real fees stay visible", () => {
+  const people = [{ nick: "a", budget: 3000, hours: 3, early: true, floor: "2", dishes: MENU.slice(0, 4).map((m) => m.id) }];
+  const p = topPlans(people, MENU, { hostess: 0 }, 5).find((x) => x.floor === "2");
+  const html = top5Card(p, 0);
+  assert.match(html, /<tr class="zero"><td>公關/);
+  assert.doesNotMatch(html, /<tr class="zero"><td>餐點/);
+  assert.match(readFileSync(new URL("../style.css", import.meta.url), "utf8"), /top-card tr\.zero \{ display: none; \}/);
 });
 
 test("planCard: 1F shows open table (no room fee) unless KTV room is on", () => {
