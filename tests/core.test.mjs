@@ -20,7 +20,7 @@ test("service fee is rounded per line", () => assert.equal(withFee(65), 72));
 
 test("lines add up to total and per-person covers it", () => {
   const ppl = [P("a", { dishes: ["F-a", "F-b"] }), P("b", { dishes: ["F-a"] }), P("c", { dishes: ["2-c"] })];
-  const r = plan("2", ppl, menu, { hours: 3 });
+  const r = plan("2", ppl, menu, { hours: 3, hostess: 0 });
   assert.equal(r.total, r.room + r.hostess + Math.max(r.head, r.itemsSum));
   assert.ok(r.perPerson * r.n >= r.total);
   assert.equal(r.picked[0].id, "F-a"); // most votes first
@@ -29,14 +29,14 @@ test("lines add up to total and per-person covers it", () => {
 test("budget cap stops picking; skipped are reported", () => {
   // 1 person: room 3x1200 with fee = 3960; B (220 w/ fee) fits under 4300, A (385) then does not
   const ppl = [P("a", { budget: 4300, dishes: ["F-a", "F-b"] })];
-  const r = plan("2", ppl, menu, { hours: 3 });
+  const r = plan("2", ppl, menu, { hours: 3, hostess: 0 });
   assert.ok(r.total <= 4300);
   assert.deepEqual(r.picked.map((m) => m.id), ["F-b"]);
   assert.deepEqual(r.skipped.map((m) => m.id), ["F-a"]);
 });
 
 test("early bird: 1h room, food half price", () => {
-  const r = plan("2", [P("a", { dishes: ["F-a"] })], menu, { early: true, hours: 3 });
+  const r = plan("2", [P("a", { dishes: ["F-a"] })], menu, { early: true, hours: 3, hostess: 0 });
   assert.equal(r.hours, 1);
   assert.equal(r.picked[0].line, withFee(175));
 });
@@ -65,7 +65,7 @@ test("heads: 1 + extra, clamped to 1..MAX_EXTRA+1, junk -> 1", () => {
 
 test("companions count as heads in plan: n, early, dish votes", () => {
   const ppl = [P("a", { extra: 2, early: true, dishes: ["F-b"] }), P("b", { dishes: ["F-a"] })];
-  const r = plan("2", ppl, menu, { hours: 3 });
+  const r = plan("2", ppl, menu, { hours: 3, hostess: 0 });
   assert.equal(r.n, 4);
   assert.equal(r.earlyCount, 3);
   assert.equal(r.picked[0].id, "F-b"); // 3 heads vs 1
@@ -73,18 +73,18 @@ test("companions count as heads in plan: n, early, dish votes", () => {
 
 test("companions weight the budget median", () => {
   const ppl = [P("a", { budget: 1000, extra: 2 }), P("b", { budget: 9000 })];
-  const r = plan("2", ppl, menu, { hours: 3 });
+  const r = plan("2", ppl, menu, { hours: 3, hostess: 0 });
   assert.equal(r.n, 4);
   assert.equal(r.cap, 1000); // sorted [1000,1000,1000,9000] -> median 1000
 });
 
 test("topPlans: <=5, sorted by score, totals follow planTotal", () => {
   const ppl = [P("a", { early: true, budget: 3000, dishes: ["F-a", "F-b", "2-c"] }), P("b", { early: true, budget: 3200, dishes: ["F-a", "1-d"] })];
-  const t = topPlans(ppl, menu, { hours: 3 });
+  const t = topPlans(ppl, menu, { hours: 3, hostess: 0 });
   assert.ok(t.length > 0 && t.length <= 5);
   for (let i = 1; i < t.length; i++) assert.ok(t[i - 1].score >= t[i].score);
   for (const p of t) {
-    const r = plan(p.floor, ppl, menu, { hours: 3, early: p.early, noon: p.noon });
+    const r = plan(p.floor, ppl, menu, { hours: 3, hostess: 0, early: p.early, noon: p.noon });
     assert.equal(p.total, planTotal(r, p.sum));
     assert.equal(p.fixed, r.room + r.hostess + r.head);
     assert.equal(p.foodSum + p.drinkSum, p.sum); // food and drinks both counted in every plan
@@ -93,13 +93,13 @@ test("topPlans: <=5, sorted by score, totals follow planTotal", () => {
 });
 
 test("topPlans: status classes, none without budget, early skipped without acceptors", () => {
-  const rich = topPlans([P("a", { early: true, budget: 99999, dishes: ["F-a"] })], menu, { hours: 3 });
+  const rich = topPlans([P("a", { early: true, budget: 99999, dishes: ["F-a"] })], menu, { hours: 3, hostess: 0 });
   assert.ok(rich.every((p) => p.status === "ok"));
-  const poor = topPlans([P("a", { early: true, budget: 100, dishes: ["F-a"] })], menu, { hours: 3 });
+  const poor = topPlans([P("a", { early: true, budget: 100, dishes: ["F-a"] })], menu, { hours: 3, hostess: 0 });
   assert.ok(poor.every((p) => p.status === "over" && p.over > 0));
-  const nobudget = topPlans([P("a", { early: true, budget: 0, dishes: ["F-a"] })], menu, { hours: 3 });
+  const nobudget = topPlans([P("a", { early: true, budget: 0, dishes: ["F-a"] })], menu, { hours: 3, hostess: 0 });
   assert.ok(nobudget.every((p) => p.status === "none"));
-  const late = topPlans([P("a", { early: false, budget: 5000, dishes: ["F-a"] })], menu, { hours: 3 });
+  const late = topPlans([P("a", { early: false, budget: 5000, dishes: ["F-a"] })], menu, { hours: 3, hostess: 0 });
   assert.ok(late.every((p) => !p.early));
 });
 
@@ -111,7 +111,7 @@ test("topPlans: most-wanted fill keeps the all-vote dish; balanced variant swaps
   ];
   // 3 heads, 2F: fixed 3960 + items; budget 3 x 1900 = 5700, upper bound 6555 -> room for exactly two 1100 lines
   const ppl = [P("a", { budget: 1900, dishes: ["F-c", "F-x", "G-soup"] }), P("b", { budget: 1900, dishes: ["F-c", "F-x", "G-soup"] }), P("c", { budget: 1900, dishes: ["F-c"] })];
-  const t = topPlans(ppl, m, { hours: 3 }, 99).filter((p) => p.floor === "2" && !p.early);
+  const t = topPlans(ppl, m, { hours: 3, hostess: 0 }, 99).filter((p) => p.floor === "2" && !p.early);
   const plain = t.find((p) => p.label === "最多人想吃");
   const bal = t.find((p) => p.label === "最多人想吃（均衡）");
   assert.deepEqual(plain.items.map((x) => x.id), ["F-c", "F-x"]);
@@ -124,7 +124,7 @@ test("topPlans: most-wanted fill keeps the all-vote dish; balanced variant swaps
 
 test("topPlans: nobody -> []; no dish votes -> fixed fees only", () => {
   assert.deepEqual(topPlans([], menu, {}), []);
-  const t = topPlans([P("a", { budget: 5000 })], menu, { hours: 3 });
+  const t = topPlans([P("a", { budget: 5000 })], menu, { hours: 3, hostess: 0 });
   assert.ok(t.length > 0 && t.every((p) => p.items.length === 0 && p.sum === 0));
 });
 

@@ -320,3 +320,10 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .scroll-fab button[hidden] { display: none; }
 .scroll-fab button:hover { background: var(--pink-soft); }
 .scroll-fab button:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; }
+
+/* Date-first block at the top of the results */
+.date-first { border: 1px solid #5B9EE8; background: #F2F8FF; border-radius: 10px; padding: 4px 14px 10px; margin: 8px 0 14px; }
+.date-first h3 { margin-top: 8px; }
+.date-first .best-day { font-size: 16.5px; margin: 6px 0; }
+.date-first .best-day b { color: #2F6FBF; }
+.fold > summary { cursor: pointer; font-weight: 600; margin: 12px 0 6px; }

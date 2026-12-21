@@ -195,6 +195,9 @@ export const roomName = (floor, n) =>
 
 export const HOSTESS_MIN_1F = 6; // default 1F minimum (unconfirmed): 6 節 = 1 hour = 1560 per the venue reply
 export const HOSTESS_UNIT = { 1: 260, 2: 1800 }; // 1F per 10 minutes, 2F per 鐘
+export const HOSTESS_DEFAULT_2F = 1; // official: 2F KTV default adds 1 hostess for 1 鐘 (cfg.hostess unset = this; an explicit 0 turns it off)
+// Extra hostess units on top of the floor's own minimum: unset means the floor default, a number is taken as given.
+export const hostessExtra = (floor, cfg) => (cfg.hostess == null ? (floor === "2" ? HOSTESS_DEFAULT_2F : 0) : cfg.hostess || 0);
 const BEAM = 300;
 
 // 金三寶: the three signature dishes 炸雞腿, 炸水餃 (a.k.a. 炸黃金餃) and 酸辣湯.
@@ -353,7 +356,7 @@ export function plan(floor, people, menu, cfg) {
   const headRaw = noon ? 0 : 200 * n;
   const head = withFee(headRaw);
   // 1F requires ordering a hostess; the default minimum is 6 units (= 1 hour, 1560) until the venue confirms the real minimum. cfg.hostess adds on top.
-  const units = floor === "1" ? HOSTESS_MIN_1F + (cfg.hostess || 0) : cfg.hostess || 0;
+  const units = (floor === "1" ? HOSTESS_MIN_1F : 0) + hostessExtra(floor, cfg);
   const hostessRaw = HOSTESS_UNIT[floor] * units;
   const hostess = withFee(hostessRaw);
   const creditable = true; // head fee offsets food and drink on both floors (dance hall confirmed 1F too)

@@ -50,7 +50,7 @@ export const top5Card = (p, i, all) => {
   const row = (label, n) => `<tr><td>${label}</td><td class="num">${n}</td></tr>`;
   return `<div class="top-card${i === 0 ? " first" : ""}"><div class="top-head"><span class="rank">#${i + 1}</span><span class="pill-title">${FLOOR_NAME[p.floor]} • ${modeLabel(p)}</span><span class="st ${cls}">${tag}</span></div>
     <p class="note">${esc(p.label)}${range ? `・${range}` : ""}</p>${topDiff(p, all && all[0])}${chips}
-    <table>${row(`包廂／座位（計 ${p.hours} 小時）`, p.roomRaw)}${row("人頭費（每人入場收一次）", p.headRaw)}${row(`公關（${p.hostessUnits} ${p.floor === "1" ? "× 10 分鐘" : "鐘"}${p.floor === "2" ? "；最低節數待確認" : ""}）`, p.hostessRaw)}<tr class="fee-sep"><td colspan="2"></td></tr>${row("餐點", p.foodRaw)}${row("酒水", p.drinkRaw)}${row("服務費 10%", p.fee)}${p.credit ? row('<span class="credit-pill">人頭費抵餐飲</span>', `<span class="credit-pill">−${p.credit}</span>`) : ""}</table>
+    <table>${row(`包廂／座位（計 ${p.hours} 小時）`, p.roomRaw)}${row("人頭費（每人入場收一次）", p.headRaw)}${row(`公關（${p.hostessUnits} ${p.floor === "1" ? "× 10 分鐘" : "鐘"}）`, p.hostessRaw)}<tr class="fee-sep"><td colspan="2"></td></tr>${row("餐點", p.foodRaw)}${row("酒水", p.drinkRaw)}${row("服務費 10%", p.fee)}${p.credit ? row('<span class="credit-pill">人頭費抵餐飲</span>', `<span class="credit-pill">−${p.credit}</span>`) : ""}</table>
     <div class="total"><span>合計 <b>${p.total}</b></span><span>每人 <b>${p.perPerson}</b></span></div></div>`;
 };
 export const planCard = ({ r, l }) => {
@@ -83,7 +83,7 @@ export const planCard = ({ r, l }) => {
   const head = r.noon ? "人頭費（13:00–18:00 進場免收）" : `人頭費 200×${r.n}（官方 200，未含服務費）`;
   const credit = r.credit ? `<tr><td>人頭費抵餐飲</td><td></td><td class="num">−${r.credit}</td></tr>` : "";
   const split = r.perPerson * r.n - r.total;
-  const hostNote = `<details class="fee-note"><summary>公關與人頭費說明</summary><div class="note-box">${r.floor === "1" ? "1F 必點公關，最低節數暫以 6 節（1 小時）計，另加的 +1 為額外 10 分鐘；" : r.hostessUnits ? "" : "未加；"}舞廳回覆：公關一小時 6 節 1560；人頭費 220 可抵餐。${r.floor === "2" ? "2F 最低節數待確認，目前不強制。" : "最低節數待確認，6 節為預設，以現場為準。"}</div></details>`;
+  const hostNote = `<details class="fee-note"><summary>公關與人頭費說明</summary><div class="note-box">${r.floor === "1" ? "1F 必點公關，最低節數暫以 6 節（1 小時）計，另加的 +1 為額外 10 分鐘；" : r.hostessUnits ? "" : "未加；"}舞廳回覆：公關一小時 6 節 1560；人頭費 220 可抵餐。${r.floor === "2" ? "2F 預設加 1 位公關 1 鐘（舞廳已確認），可在上方關閉。" : "最低節數待確認，6 節為預設，以現場為準。"}</div></details>`;
   return `<div class="card plan-card"><div class="card-head"><b class="pill-title">${planName(r)}</b><span class="meta">${r.n} 人・預算中位數 ${r.cap ?? "—"}/人${r.noon ? "" : `・${r.earlyCount}／${r.n} 人接受${EARLY_LABEL}`}</span></div>
     <table><tr><td>${r.floor === "1" && !r.ktv ? `1F 開放桌（${r.n} 人）不收包廂費<small class="hint">要 KTV 包廂請按上方「1F 加 KTV 包廂」</small>` : `${esc(r.roomName)}（${r.n} 人）每小時 ${r.roomRate} × ${r.hours} 小時`}<small class="hint">${r.floor === "1" ? (r.ktv ? "1F KTV 包廂費最多計 3 小時；費率暫比照 1F 座位區，待確認" : "") : r.early ? "2F 20:00 前完食，包廂只計 1 小時" : "2F 包廂最多計 3 小時，此處用大家「最長可待」的中位數"}</small></td><td></td><td class="num">${r.roomRaw}</td></tr>
     <tr><td>${head}<small class="hint">入場每人收一次；${r.creditable ? "可抵餐飲，不足仍收" : "不可抵餐飲"}${r.noon ? `；${FOOD_FROM}:00 後才供餐` : ""}</small></td><td></td><td class="num">${r.headRaw}</td></tr>
