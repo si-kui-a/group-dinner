@@ -87,15 +87,25 @@ label { display: block; margin-top: .7rem; font-weight: 700; }
 .cat { margin: 1rem 0 .3rem; padding-bottom: .15rem; font-weight: 900; color: var(--blue-deep); border-bottom: 1.5px dashed var(--blue-border); }
 .cat::before { content: "✦ "; color: var(--accent-pink); }
 /* --v is the 0..1 share of the most-voted dish. Fallback is continuous; round() snaps it to 5 steps (0,1,2,3,4+ votes level). */
-.dish, .tag.heat { --heat: #3a78c8; }
-.dish { display: flex; align-items: center; gap: .5rem; padding: .25rem .6rem; margin: 2px 0; border: 1px solid #e3f0ff; border-radius: 12px; }
-.dish, .tag.heat { background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), #fff); }
+.tag.heat { --heat: #3a78c8; background: color-mix(in srgb, var(--heat) calc(var(--v, 0) * 100%), #fff); }
 @supports (width: round(up, 1.5px, 1px)) {
-  .dish, .tag.heat { --s: round(up, calc(var(--v, 0) * 4), 1); background: color-mix(in srgb, var(--heat) calc(var(--s) * 25%), #fff); }
+  .tag.heat { --s: round(up, calc(var(--v, 0) * 4), 1); background: color-mix(in srgb, var(--heat) calc(var(--s) * 25%), #fff); }
 }
+/* Step-4 rows: picked = solid blue + white text; not picked but someone voted = pale blue; else white. */
+.dish { display: grid; grid-template-columns: 1fr auto 64px; align-items: center; gap: .5rem; padding: .25rem .6rem; margin: 2px 0; border: 1px solid #e3f0ff; border-radius: 12px; background: #fff; }
+.dish.voted { background: #F2F8FF; }
+.dish.picked { background: #5B9EE8; border-color: #5B9EE8; color: #fff; }
+.dish.picked .votes { color: #fff; }
+.cat-fold > summary.cat { cursor: pointer; list-style: none; }
+.cat-fold > summary.cat::-webkit-details-marker { display: none; }
+.cat-fold > summary.cat::after { content: " ▾"; color: var(--blue-deep); }
+.cat-fold:not([open]) > summary.cat::after { content: " ▸"; }
+.menu-tools { margin: .3rem 0; }
+#menu.only-picked .dish:not(.picked) { display: none; }
+.warn-soft { margin: .3rem 0; padding: .4rem .7rem; border-radius: 10px; background: #FFF0F5; color: #a8325f; font-size: .88rem; }
 /* .hot = top vote level: background is dark, so flip text to white (contrast >= 4.5:1 on #3a78c8). */
-.dish.hot, .tag.heat.hot { color: #fff; }
-.dish.hot .votes, .tag.heat.hot b { color: #fff; }
+.tag.heat.hot { color: #fff; }
+.tag.heat.hot b { color: #fff; }
 .dish label { margin: 0; flex: 1; font-weight: 500; }
 .dish .votes { color: var(--blue-deep); font: 700 .85rem var(--font-num); min-width: 2.5rem; text-align: right; }
 .dish .price { white-space: nowrap; min-width: 2.5rem; text-align: right; font-family: var(--font-num); }

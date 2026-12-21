@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { median, withFee, plan, availability, commonDays, topSlots, dateRange, isBlocked, offSummary, heads, headCount, MAX_EXTRA, topPlans, planTotal } from "../core.js";
+import { median, withFee, plan, availability, commonDays, topSlots, dateRange, isBlocked, offSummary, heads, headCount, MAX_EXTRA, topPlans, planTotal, budgetLow } from "../core.js";
 
 const menu = [
   { id: "F-a", floor: "all", kind: "food", cat: "x", name: "A", price: 350 },
@@ -166,4 +166,12 @@ test("offSummary counts days with any cannot-slot; unmarked days are free", () =
   assert.deepEqual(offSummary(p, dates), { marked: 1, free: 3 });
   // weekly mark on Tuesday (1/5/2027 is a Tuesday)
   assert.deepEqual(offSummary({ offDates: {}, offWeek: { 2: ["eve"] } }, dates), { marked: 1, free: 3 });
+});
+
+test("budgetLow warns only for a positive budget under the hint floor", () => {
+  assert.equal(budgetLow(50), true);
+  assert.equal(budgetLow(99), true);
+  assert.equal(budgetLow(100), false);
+  assert.equal(budgetLow(null), false);
+  assert.equal(budgetLow(0), false);
 });

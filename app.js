@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, median, dateRange, availability, attendeesOn, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, offSummary, commonDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
@@ -79,23 +79,36 @@ function renderEarly() {
 function renderStay() {
   $("stayPick").innerHTML = [1, 2, 3].map((h) => chip(`${h} 小時${h === CAP_HOURS ? "以上" : ""}`, me.hours === h).replace("<button", `<button data-stay="${h}"`)).join("");
 }
-const dishRow = (m) => `<div class="dish" data-row="${m.id}"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)}</label><span class="votes" data-votes="${m.id}"></span><span class="price">${shownPrice(m)}</span></div>`;
+const dishRow = (m) => `<div class="dish${me.dishes.includes(m.id) ? " picked" : ""}" data-row="${m.id}"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)}</label><span class="votes" data-votes="${m.id}"></span><span class="price">${shownPrice(m)}</span></div>`;
 function group(items, head) {
-  let cat = "", html = "";
+  // One folded section per category; the first two start open so a long menu stays scannable.
+  let cat = "", html = "", n = 0;
   for (const m of items) {
     const c = head ? head(m) : m.cat;
-    if (c !== cat) html += `<div class="cat">${esc((cat = c))}</div>`;
+    if (c !== cat) {
+      if (n) html += "</details>";
+      html += `<details class="cat-fold"${n++ < 2 ? " open" : ""}><summary class="cat">${esc((cat = c))}</summary>`;
+    }
     html += dishRow(m);
   }
-  return html;
+  return n ? html + "</details>" : html;
+}
+// "展開全部" opens every category; "只看已選" hides unpicked rows (CSS) and opens the rest so picks are visible.
+function menuAct(b) {
+  const menu = $("menu");
+  if (b.dataset.menuAct === "picked") {
+    const on = menu.classList.toggle("only-picked");
+    b.setAttribute("aria-pressed", on);
+    if (on) menu.querySelectorAll("details").forEach((d) => (d.open = true));
+  } else menu.querySelectorAll("details").forEach((d) => (d.open = true));
 }
 function renderMenu() {
   const food = MENU.filter((x) => x.floor === "all");
   // One drinks block for both floors: shared items first, then each floor's own (tagged by floor).
   const drinks = ["all", "2", "1"].flatMap((f) => MENU.filter((x) => x.kind !== "food" && x.floor === f));
-  $("menu").innerHTML =
+  setHtmlKeepOpen($("menu"),
     `<details open><summary><b>餐點（1F、2F 共用）</b></summary>${group(food)}</details>` +
-    `<details><summary><b>酒水（1F、2F）</b></summary>${group(drinks, (m) => `${m.floor === "all" ? "共通" : FLOOR_NAME[m.floor]}・${m.cat}`)}</details>`;
+    `<details><summary><b>酒水（1F、2F）</b></summary>${group(drinks, (m) => `${m.floor === "all" ? "共通" : FLOOR_NAME[m.floor]}・${m.cat}`)}</details>`);
 }
 
 // ---- results (re-rendered on every poll) ----
@@ -225,7 +238,7 @@ function renderResults() {
     const row = document.querySelector(`[data-row="${m.id}"]`);
     if (!row) continue;
     row.style.setProperty("--v", v / top);
-    row.classList.toggle("hot", v / top > 0.75);
+    row.classList.toggle("voted", v > 0);
     row.querySelector(".votes").textContent = v ? `♡ ${v}` : "";
   }
 }
@@ -299,6 +312,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "submit") return;
   if (b.dataset.scAct) return sc.action(b.dataset.scAct);
+  if (b.dataset.menuAct) return menuAct(b);
   if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess === 0 ? null : 0;
@@ -361,11 +375,16 @@ document.addEventListener("change", (e) => {
   if (t.dataset.dish) {
     if (locked()) { t.checked = me.dishes.includes(t.dataset.dish); return; }
     me.dishes = toggle(me.dishes, t.dataset.dish);
+    t.closest(".dish")?.classList.toggle("picked", t.checked);
     touch();
   }
 });
 $("nick").addEventListener("input", (e) => { me.nick = e.target.value; say(""); touch(); });
-$("budget").addEventListener("input", (e) => { me.budget = +e.target.value > 0 ? +e.target.value : null; touch(); });
+$("budget").addEventListener("input", (e) => {
+  me.budget = +e.target.value > 0 ? +e.target.value : null;
+  $("budgetWarn").hidden = !budgetLow(me.budget);
+  touch();
+});
 $("submit").addEventListener("click", submit);
 
 // ---- boot ----
@@ -384,6 +403,7 @@ $("submit").addEventListener("click", submit);
   }
   $("nick").value = me.nick;
   $("budget").value = me.budget ?? "";
+  $("budgetWarn").hidden = !budgetLow(me.budget);
   applyLock();
   renderParty(); renderWeek(); renderOffDate(); renderFloor(); renderEarly(); renderStay(); renderMenu();
   await poll();
