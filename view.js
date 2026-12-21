@@ -1,6 +1,6 @@
 // Shared render helpers for the plan cards (single source: the open repo; synced to the original site).
 // Pure functions of their arguments: no DOM access and no module state.
-import { rawLine, FLOOR_NAME, EARLY_LABEL, NOON_LABEL, FOOD_FROM } from "./core.js";
+import { rawLine, WEEKDAYS, FLOOR_NAME, EARLY_LABEL, NOON_LABEL, FOOD_FROM } from "./core.js";
 // One wording for the three pricing modes (regular / early-bird / noon entry), used by every card.
 export const modeLabel = (r) => (r.early ? EARLY_LABEL : r.noon ? NOON_LABEL : "原價");
 
@@ -94,3 +94,26 @@ export const planCard = ({ r, l }) => {
     <div class="total"><span>合計 <b>${r.total}</b></span><span>每人 <b>${r.perPerson}</b></span>${saveTag}</div>
     <p class="note">均攤：合計 ${r.total} ÷ ${r.n} 人，無條件進位${split ? `，多收 ${split} 元` : "，剛好整除"}；各列金額含服務費。</p>${over}${lateOnes}${skip}${alts}</div>`;
 };
+
+// Calendar of the whole period: one cell per date (Sunday-first rows), showing how many cannot come / cannot make it before 20:00.
+// groups(date) -> dayOffGroups result; picked = selected date or "". Pure: returns HTML only.
+export function calendarHtml(dates, groups, picked, label20 = "20前不便") {
+  if (!dates.length) return "";
+  const lead = new Date(`${dates[0]}T00:00:00`).getDay();
+  const cells = [...Array(lead).fill('<span class="cal-pad"></span>'), ...dates.map((d) => {
+    const g = groups(d);
+    const nums = g.offN || g.earlyN
+      ? `${g.offN ? `<span class="cal-off">不行 ${g.offN}</span>` : ""}${g.earlyN ? `<span class="cal-early">${esc(label20)} ${g.earlyN}</span>` : ""}`
+      : '<span class="cal-ok">皆可</span>';
+    return `<button type="button" class="cal-day" data-cal="${d}" aria-pressed="${d === picked}"><b>${+d.slice(5, 7)}/${+d.slice(8)}</b>${nums}</button>`;
+  })];
+  const head = WEEKDAYS.map((w) => `<span class="cal-wd">${w}</span>`).join("");
+  return `<div class="cal"><div class="cal-grid">${head}${cells.join("")}</div></div>`;
+}
+// Detail line for the picked date: who is out all day, who cannot make it before 20:00, who only loses the late slot.
+export function calendarDetail(date, g, who, label20 = "20:00 前不便") {
+  if (!date) return '<p class="note-grey">點日期看當天誰不行／不方便。</p>';
+  const row = (name, list) => (list.length ? `<div class="slot-sub"><b>${name}</b>：${list.map(who).join("、")}</div>` : "");
+  const body = row("整天不行", g.off) + row(label20, g.early) + row("僅 20:00 後不便", g.late);
+  return `<div class="cal-detail"><b>${+date.slice(5, 7)}/${+date.slice(8)}（週${WEEKDAYS[new Date(`${date}T00:00:00`).getDay()]}）</b>${body || '<div class="slot-sub">全員可</div>'}</div>`;
+}
