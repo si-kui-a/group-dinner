@@ -149,7 +149,7 @@ export const commonDays = (rows) =>
 export const SPLIT_MAX_PEOPLE = 18;
 export const SPLIT_PRICED = 30; // only the best cheap-ranked splits are priced (pricing a plan is the slow step)
 const SHARE_TIER = 50;
-export function splitTwoGroups(people, dates, opts = {}) {
+function splitTwoGroupsRaw(people, dates, opts = {}) {
   const bit = (di, si) => 1n << BigInt(di * SLOTS.length + si);
   const freeMask = (p) => {
     let m = 0n;
@@ -413,7 +413,7 @@ export function fitCount(items, pool, K, fits) {
 // Top-N dish/drink combinations across both floors x early-bird (finish by 20:00) / regular (hostess as in cfg).
 // Score order: inside the budget range first, then how many people want each dish (agree), then course balance, then budget fit.
 // With no budget entered there is no range: status "none", ordered by votes then price.
-export function topPlans(people, menu, cfg, limit = 5) {
+function topPlansRaw(people, menu, cfg, limit = 5) {
   const out = [];
   // Heads who picked each floor (1F/2F); "any" counts for neither. A voted floor earns a score bonus scaled by its share.
   const floorHeads = { 1: 0, 2: 0 };
@@ -495,7 +495,7 @@ export function pickTop(list, limit = 5) {
 }
 
 /// cfg: { hours, early, noon, hostess, ktv } (ktv = 1F only: add the dance hall's KTV room fee; open tables are free) (noon = enter 13:00-18:00: no head fee, no half price) — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
-export function plan(floor, people, menu, cfg) {
+function planRaw(floor, people, menu, cfg) {
   const voters = people; // everyone counts on both floors
   // cfg.heads (optional, typed by the user) overrides the head count for room/head fees and the budget; dish votes are unchanged.
   const n = Math.floor(+cfg.heads) > 0 ? Math.min(99, Math.floor(+cfg.heads)) : headCount(voters);
@@ -554,3 +554,34 @@ export function plan(floor, people, menu, cfg) {
     overBudget: budget != null && total(0) > budget,
   };
 }
+
+// ---- result cache (single owner of "same input -> same answer") ----
+// Every render used to recompute plan/topPlans/splitTwoGroups from scratch. They are pure functions of their arguments,
+// so identical inputs (a view toggle, a poll that brought nothing new, a repeated click) reuse the last answer.
+// Callers must treat results as read-only. The menu array is keyed by identity, everything else by JSON.
+const menuIds = new WeakMap();
+let menuSeq = 0;
+const isMenu = (v) => Array.isArray(v) && v.length > 0 && v[0] && v[0].price !== undefined && v[0].floor !== undefined && v[0].id !== undefined;
+const keyOf = (args) => JSON.stringify(args, (_k, v) => {
+  if (!isMenu(v)) return v;
+  if (!menuIds.has(v)) menuIds.set(v, ++menuSeq);
+  return `menu#${menuIds.get(v)}`;
+});
+export const cacheStats = { hits: 0, misses: 0 };
+const MEMO_MAX = 48;
+function memo(fn) {
+  const store = new Map();
+  const wrapped = (...args) => {
+    const k = keyOf(args);
+    if (store.has(k)) { const v = store.get(k); store.delete(k); store.set(k, v); cacheStats.hits++; return v; }
+    cacheStats.misses++;
+    const v = fn(...args);
+    store.set(k, v);
+    if (store.size > MEMO_MAX) store.delete(store.keys().next().value);
+    return v;
+  };
+  return wrapped;
+}
+export const splitTwoGroups = memo(splitTwoGroupsRaw);
+export const topPlans = memo(topPlansRaw);
+export const plan = memo(planRaw);

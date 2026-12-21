@@ -194,3 +194,13 @@ test("topPlans dish-count target: off by default, trims to K, tops up with unvot
     assert.equal(p.total, planTotal(r, p.sum));
   }
 });
+
+test("topPlans: a sub-group honours typed heads and dish target (Top 5 works for every audience)", () => {
+  const all = [P("a", { early: true, dishes: ["F-a", "F-b"] }), P("b", { early: true, dishes: ["F-a"] }), P("c", { early: true, dishes: ["2-c"] })];
+  const group = all.slice(0, 2);
+  const base = topPlans(group, menu, { hours: 3, hostess: 0 }, 99).filter((p) => p.floor === "2");
+  const typed = topPlans(group, menu, { hours: 3, hostess: 0, heads: 5, dishes: 2 }, 99).filter((p) => p.floor === "2");
+  assert.ok(base.length && typed.length);
+  assert.ok(base.every((p) => p.n === 2));
+  assert.ok(typed.every((p) => p.n === 5));
+});
