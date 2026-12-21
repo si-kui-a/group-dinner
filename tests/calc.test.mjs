@@ -599,3 +599,13 @@ test("attendeesOn: blocked slot drops a person; empty prefDates means open; list
   const e = { nick: "e", prefDates: [d], offDates: { [d]: [SLOTS[0].id] } };
   assert.deepEqual(attendeesOn([a, b, c, e], d).map((p) => p.nick), ["a", "c"]);
 });
+
+test("plan: cfg.heads overrides the head count for room/head fees; absent or invalid keeps the real count", () => {
+  const ppl = [{ nick: "a", budget: 1500, hours: 3, early: false, floor: "2", dishes: [] }];
+  const base = plan("2", ppl, MENU, {});
+  const ten = plan("2", ppl, MENU, { heads: 10 });
+  assert.equal(base.n, 1);
+  assert.equal(ten.n, 10);
+  assert.equal(plan("2", ppl, MENU, { heads: 0 }).n, 1);
+  assert.equal(plan("2", ppl, MENU, { heads: "x" }).n, 1);
+});
