@@ -139,3 +139,20 @@ test("splitTwoGroups prices each group when a menu is given", async () => {
   assert.equal(b.plan.mode, "late");
   assert.ok(a.plan.perPerson > 0 && b.plan.perPerson > 0);
 });
+
+test("splitTwoGroups can repeat extra people in both groups, only when free together", () => {
+  const ppl = [free("Fina", { [D]: ["noon", "eve"] }), free("戊", { [D]: ["noon", "eve"] }), only("乙", "noon"), only("丙", "eve"), only("丁", "eve")];
+  const r = splitTwoGroups(ppl, [D], { organizer: "Fina", extras: ["戊"] });
+  assert.deepEqual(r.shared, ["Fina", "戊"]);
+  assert.deepEqual(r.extrasDropped, []);
+  r.groups.forEach((g) => assert.deepEqual(g.nicks.slice(0, 2), ["Fina", "戊"]));
+  assert.ok(r.candidates.includes("戊"));
+  r.groups.forEach((g) => assert.ok(Array.isArray(g.slots) && g.slots.length));
+});
+
+test("splitTwoGroups drops an extra who shares no slot with the organizer", () => {
+  const ppl = [only("Fina", "noon"), only("戊", "eve"), only("乙", "noon"), only("丙", "eve")];
+  const r = splitTwoGroups(ppl, [D], { organizer: "Fina", extras: ["戊", "不存在"] });
+  assert.deepEqual(r.shared, ["Fina"]);
+  assert.deepEqual(r.extrasDropped, ["戊"]);
+});

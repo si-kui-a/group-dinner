@@ -21,7 +21,10 @@ let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
 // The old site has a fixed host: Fina must attend both split groups.
 const organizerNick = () => "Fina";
 const organizerFixed = () => true;
+// Extra people (besides the host) who attend BOTH groups; only days they are free count. Remembered per room.
+let extraNicks = (() => { try { return JSON.parse(localStorage.getItem(`gd:orgx:${room}`) || "[]").filter((x) => typeof x === "string"); } catch { return []; } })();
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
+let top5Scope = "all"; // Top 5 audience when the people are split: "all" | "A" | "B"
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
 let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
 let slotsView = "list"; // UI-only: "list" (top 5) | "cal" (whole-period calendar)
@@ -183,13 +186,19 @@ function renderResults() {
   const planPeople = example ? [{ nick: "範例", budget: 1500, hours: 3, early: true, floor: "2", dishes: MENU.slice(0, 3).map((m) => m.id) }] : named;
   // Optional day: price the plans for the people who can actually come that day (UI-only, "" = everyone).
   const prefDays = [...new Set(named.flatMap((p) => p.prefDates || []))].filter((d) => dates.includes(d)).sort();
-  const dayPeople = planPeople;
-  const typedN = !example && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
-  const plans5 = !dayPeople.length ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
+  const validNamed = named.filter((p) => validNick(p.nick));
+  const split = named.length && !days.length ? splitTwoGroups(validNamed, dates, { organizer: organizerNick(), extras: extraNicks, menu: MENU, cfg: { ...cfg } }) : null;
+  // Top 5 audience: everyone, or one split group (its members only; the group's shared slots limit the time modes).
+  const scopeIdx = top5Scope === "A" ? 0 : top5Scope === "B" ? 1 : -1;
+  const scopeGroup = split && split.groups.length && scopeIdx >= 0 ? split.groups[scopeIdx] : null;
+  const dayPeople = scopeGroup ? planPeople.filter((p) => scopeGroup.nicks.includes(p.nick)) : planPeople;
+  const modeFits = (m) => !scopeGroup || m === "late" || scopeGroup.slots.includes("noon") || (m === "early" && scopeGroup.slots.includes("early"));
+  const typedN = !example && !scopeGroup && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
+  const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
+  const scopeName = scopeGroup ? ` · ${["第一組", "第二組"][scopeIdx]}（${scopeGroup.heads} 人）` : "";
 
   const dayLabel = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）`;
   // One headcount basis for every "N 人不行" in this block: the same valid-nick list, anyone blocked in any slot that day.
-  const validNamed = named.filter((p) => validNick(p.nick));
   const tally = {};
   named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
 
@@ -200,16 +209,18 @@ function renderResults() {
   const groupCard = (g, i) => {
     const days = [...g.days].sort((x, y) => y.hearts - x.hearts || hoursOf(y) - hoursOf(x) || x.date.localeCompare(y.date)).slice(0, 5);
     const pl = g.plan ? `<p class="note-grey">建議 ${MODE_NAME[g.plan.mode]}・${esc(g.plan.label || "")}・約每人 $${Math.round(g.plan.perPerson)}</p>` : "";
-    return `<div class="split-group"><p><b>${"AB"[i]} 組・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pl}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}${g.days.length > days.length ? `，列出前 ${days.length} 天（愛心優先、再比時段長短）` : ""}</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
+    return `<div class="split-group"><p><b>${["第一組","第二組"][i]}・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pl}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}${g.days.length > days.length ? `，列出前 ${days.length} 天（愛心優先、再比時段長短）` : ""}</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
   };
-  const split = named.length && !days.length ? splitTwoGroups(validNamed, dates, { organizer: organizerNick(), menu: MENU, cfg: { ...cfg } }) : null;
   const orgPick = `<label class="note-grey">主揪（兩組都到場）：<select id="orgPick"><option value="">不指定</option>${validNamed.map((p) => `<option value="${esc(p.nick)}"${split && split.organizer === p.nick ? " selected" : ""}>${esc(p.nick)}</option>`).join("")}</select></label>`;
   const splitNotes = !split ? "" : [
     split.organizerBlocked ? "主揪在所有日期的所有時段都標了不行，無法讓主揪同時出席兩組。" : "",
     split.organizerMissing ? "找不到主揪的填寫紀錄，已暫時不指定主揪。" : "",
+    split.extrasDropped.length ? `${split.extrasDropped.map(who).join("、")} 與主揪（及其他追加者）沒有共同時段，無法兩組都到，已略過。` : "",
   ].filter(Boolean).map((t) => `<p class="note-grey">${t}</p>`).join("");
+  const sharedOthers = !split ? [] : split.shared.filter((n) => n !== split.organizer);
+  const extrasPick = !split || !split.candidates.length ? "" : `<p class="note-grey">另外要兩組都到場的人（預設只有主揪；只算他有空的日期，點選可追加或取消）：</p><div class="chips">${split.candidates.map((n) => chip(n, sharedOthers.includes(n)).replace("<button", `<button data-xtra="${esc(n)}"`)).join("")}</div>`;
   const splitBox = !split ? ""
-    : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${organizerFixed() ? "" : orgPick}${splitNotes}${split.groups.length
+    : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${organizerFixed() ? "" : orgPick}${extrasPick}${splitNotes}${split.groups.length
       ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
       : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">${split.organizer ? "與主揪沒有任何共同時段、" : "所有時段都標了不行、"}無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
   const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
@@ -235,15 +246,16 @@ function renderResults() {
     </div>
     ${viewMode === "late" ? "" : `<p class="note-grey">${viewMode === "early" ? "只列 20:00 前開始的時段，半價限餐點、須 20:00 前吃完。" : `餐點不半價（官方未說明），${FOOD_FROM}:00 後才供餐。`}</p>`}
     ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}
-    <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
+        <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}${scopeName}</h3>
+    ${split && split.groups.length ? `<span class="seg cap" role="group" aria-label="Top 5 對象">${chip(`全員（${total} 人）`, !scopeGroup).replace("<button", '<button data-scope="all"')}${chip(`第一組（${split.groups[0].heads} 人）`, scopeIdx === 0).replace("<button", '<button data-scope="A"')}${chip(`第二組（${split.groups[1].heads} 人）`, scopeIdx === 1).replace("<button", '<button data-scope="B"')}</span>` : ""}
     <div class="chips plan-filter">
       ${chip("2F 預設含公關 1 鐘", top5Cfg.hostess !== 0).replace("<button", '<button data-top="hostess"')}
       ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
       <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
     </div>
-    ${example ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝全員 ${total} 人）${prefDays.length ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
+    ${example || scopeGroup ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝全員 ${total} 人）${prefDays.length ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
-    ${!plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
+    ${!modeFits(top5Cfg.mode) ? '<p class="note-grey">這一組的共同時段進不了這個時間模式，請改選「原價」或別的模式。</p>' : !plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
     <div class="top5">${plans5.map(top5Card).join("")}</div>
     ${shareBox}
@@ -334,6 +346,16 @@ document.addEventListener("click", (e) => {
   if (b.dataset.scAct) return sc.action(b.dataset.scAct);
   if (b.dataset.menuAct) return menuAct(b);
   if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
+  if (b.dataset.scope) {
+    top5Scope = b.dataset.scope;
+    return renderResults();
+  }
+  if (b.dataset.xtra) {
+    const n = b.dataset.xtra;
+    extraNicks = extraNicks.includes(n) ? extraNicks.filter((x) => x !== n) : [...extraNicks, n];
+    localStorage.setItem(`gd:orgx:${room}`, JSON.stringify(extraNicks));
+    return renderResults();
+  }
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess === 0 ? null : 0;
     else if (b.dataset.top === "ktv") top5Cfg.ktv = !top5Cfg.ktv;
