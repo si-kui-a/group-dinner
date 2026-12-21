@@ -63,6 +63,7 @@
     <label>可接受的人均上限（元，含一成服務費）
       <input id="budget" type="number" min="0" step="50" inputmode="numeric" placeholder="例如 1500">
     </label>
+    <p id="budgetWarn" class="warn-soft" hidden>人均上限低於 100 元，確定沒有少打一個 0？仍可送出。</p>
     <p class="note">座位／包廂費依全體人數自動換大小；1F 預設是開放座位（不收包廂費），要 KTV 包廂請在方案卡上方加選；另須點公關。</p>
     <div id="earlyPick" class="chips"></div>
     <p class="note">勾選後餐點改顯示半價（酒水全價）並計入接受人數；有人勾選才會列出早鳥方案。</p>
@@ -72,7 +73,8 @@
 
   <section>
     <h2><span class="cute-num">4</span>想吃／想喝</h2>
-    <p class="note">價格含一成服務費；底色越深票越多。餐點兩層共用，酒水依樓層分開。</p>
+    <p class="note">價格含一成服務費；深藍底是你勾的，淡藍底是別人有票的。餐點兩層共用，酒水依樓層分開。</p>
+    <div class="chips menu-tools"><button type="button" class="chip" data-menu-act="all">展開全部</button><button type="button" class="chip" data-menu-act="picked" aria-pressed="false">只看已選</button></div>
     <div id="menu"></div>
   </section>
 

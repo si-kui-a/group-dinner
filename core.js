@@ -195,7 +195,11 @@ export const roomName = (floor, n) =>
 
 export const HOSTESS_MIN_1F = 6; // default 1F minimum (unconfirmed): 6 節 = 1 hour = 1560 per the venue reply
 export const HOSTESS_UNIT = { 1: 260, 2: 1800 }; // 1F per 10 minutes, 2F per 鐘
-export const HOSTESS_DEFAULT_2F = 1; // official: 2F KTV default adds 1 hostess for 1 鐘 (cfg.hostess unset = this; an explicit 0 turns it off)
+// official: 2F KTV default adds 1 hostess for 1 鐘 (cfg.hostess unset = this; an explicit 0 turns it off)
+export const HOSTESS_DEFAULT_2F = 1;
+// Budget under this is almost certainly a typo (per-head, service fee included); warn but never block submit.
+export const BUDGET_MIN_HINT = 100;
+export const budgetLow = (b) => b > 0 && b < BUDGET_MIN_HINT;
 // Extra hostess units on top of the floor's own minimum: unset means the floor default, a number is taken as given.
 export const hostessExtra = (floor, cfg) => (cfg.hostess == null ? (floor === "2" ? HOSTESS_DEFAULT_2F : 0) : cfg.hostess || 0);
 const BEAM = 300;
