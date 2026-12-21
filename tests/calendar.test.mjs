@@ -60,9 +60,9 @@ test("splitTwoGroups splits into two groups with their own common ranges", () =>
   assert.equal(r.groups.length, 2);
   const [a, b] = r.groups;
   assert.deepEqual(a.nicks, ["甲", "乙"]);
-  assert.deepEqual(a.days, [{ date: D, ranges: [[13, 18]] }]);
+  assert.deepEqual(a.days, [{ date: D, ranges: [[13, 18]], hearts: 0 }]);
   assert.deepEqual(b.nicks, ["丙", "丁"]);
-  assert.deepEqual(b.days, [{ date: D, ranges: [[20, 23]] }]);
+  assert.deepEqual(b.days, [{ date: D, ranges: [[20, 23]], hearts: 0 }]);
   assert.deepEqual(r.leftOut, []);
 });
 
@@ -80,4 +80,62 @@ test("results show the split box and no longer the date-first block", async () =
   const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.match(src, /class="split-box"/);
   assert.doesNotMatch(src, /date-first|最佳候選時段|pref-cap/);
+});
+
+// ---- organizer / hearts / evenness / pricing ----
+const D2 = "2027-01-06";
+const free = (nick, map, extra = {}) => normalizePerson({ nick, ...extra, offDates: Object.fromEntries([D, D2].map((d) => [d, ALL.filter((s) => !(map[d] || []).includes(s))])) });
+
+test("splitTwoGroups puts the organizer in both groups", () => {
+  const ppl = [free("Fina", { [D]: ["noon", "eve"] }), only("乙", "noon"), only("丙", "eve"), only("丁", "eve")];
+  const r = splitTwoGroups(ppl, [D], { organizer: "fina" });
+  assert.equal(r.organizer, "Fina");
+  assert.equal(r.groups.length, 2);
+  r.groups.forEach((g) => assert.equal(g.nicks[0], "Fina"));
+  assert.deepEqual(r.groups.map((g) => g.heads), [2, 3]);
+  assert.deepEqual(r.leftOut, []);
+});
+
+test("splitTwoGroups organizer edge cases: blocked, missing, unreachable person", () => {
+  const ppl = [only("甲", "noon"), only("乙", "eve"), normalizePerson({ nick: "主", offDates: { [D]: ALL } })];
+  const blocked = splitTwoGroups(ppl, [D], { organizer: "主" });
+  assert.equal(blocked.organizerBlocked, true);
+  assert.deepEqual(blocked.groups, []);
+  const missing = splitTwoGroups(ppl.slice(0, 2), [D], { organizer: "不存在" });
+  assert.equal(missing.organizerMissing, true);
+  const mid = splitTwoGroups([free("主", { [D]: ["noon"] }), only("甲", "noon"), only("乙", "eve"), only("丙", "noon")], [D], { organizer: "主" });
+  assert.deepEqual(mid.leftOut, ["乙"]);
+});
+
+test("splitTwoGroups prefers even groups and honours hearts", () => {
+  const ppl = ["甲", "乙", "丙", "丁"].map((n, i) => only(n, i < 2 ? "noon" : "eve"));
+  assert.deepEqual(splitTwoGroups(ppl, [D]).groups.map((g) => g.heads), [2, 2]);
+  // two valid pairings on two days; hearts decide which day each group meets
+  const h = [
+    free("甲", { [D]: ["noon"], [D2]: ["noon"] }, { prefDates: [D2] }),
+    free("乙", { [D]: ["noon"], [D2]: ["noon"] }, { prefDates: [D2] }),
+    free("丙", { [D]: ["eve"], [D2]: ["eve"] }),
+    free("丁", { [D]: ["eve"], [D2]: ["eve"] }),
+  ];
+  const r = splitTwoGroups(h, [D, D2]);
+  assert.equal(r.groups[0].hearts, 2);
+  assert.equal(r.groups[0].days.find((d) => d.date === D2).hearts, 2);
+});
+
+test("splitTwoGroups counts extra heads and refuses 3+ cliques", () => {
+  const r = splitTwoGroups([only("甲", "noon"), normalizePerson({ nick: "乙", extra: 2, offDates: { [D]: ["early", "eve"] } }), only("丙", "eve"), only("丁", "eve")], [D]);
+  assert.equal(r.groups.reduce((s, g) => s + g.heads, 0), 6);
+  const three = splitTwoGroups([only("甲", "noon"), only("乙", "early"), only("丙", "eve")], [D]);
+  assert.deepEqual(three.groups, []); // nobody shares a slot, so no split exists
+});
+
+test("splitTwoGroups prices each group when a menu is given", async () => {
+  const { MENU } = await import("../menu-data.js");
+  const ppl = [only("甲", "noon"), only("乙", "noon"), only("丙", "eve"), only("丁", "eve")];
+  const r = splitTwoGroups(ppl, [D], { menu: MENU, cfg: {} });
+  assert.equal(r.groups.length, 2);
+  const [a, b] = r.groups;
+  assert.equal(a.plan.mode, "noon");
+  assert.equal(b.plan.mode, "late");
+  assert.ok(a.plan.perPerson > 0 && b.plan.perPerson > 0);
 });

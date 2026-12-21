@@ -18,6 +18,9 @@ let cfg = { early: false, hostess: null }; // hostess: null = floor default (2F 
 let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
 // Set only after the final submit succeeded; this nick can no longer be edited from this browser.
+// The old site has a fixed host: Fina must attend both split groups.
+const organizerNick = () => "Fina";
+const organizerFixed = () => true;
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
 let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
@@ -193,15 +196,22 @@ function renderResults() {
   // No slot works for everyone -> propose at most two groups that each share dates and hours (core.splitTwoGroups).
   const range = (r) => `${clock(r[0])}–${clock(r[1])}`;
   const hoursOf = (day) => day.ranges.reduce((s, r) => s + r[1] - r[0], 0);
+  const MODE_NAME = { noon: "13–18 進場", early: "20:00 前結束", late: "一般時段" };
   const groupCard = (g, i) => {
-    const days = [...g.days].sort((a, b) => hoursOf(b) - hoursOf(a) || a.date.localeCompare(b.date)).slice(0, 5);
-    return `<div class="split-group"><p><b>${"AB"[i]} 組・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p><p class="note-grey">共同可行 ${g.days.length} 天${g.days.length > days.length ? `，列出時段最長的 ${days.length} 天` : ""}</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}</li>`).join("")}</ul></div>`;
+    const days = [...g.days].sort((x, y) => y.hearts - x.hearts || hoursOf(y) - hoursOf(x) || x.date.localeCompare(y.date)).slice(0, 5);
+    const pl = g.plan ? `<p class="note-grey">建議 ${MODE_NAME[g.plan.mode]}・${esc(g.plan.label || "")}・約每人 $${Math.round(g.plan.perPerson)}</p>` : "";
+    return `<div class="split-group"><p><b>${"AB"[i]} 組・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pl}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}${g.days.length > days.length ? `，列出前 ${days.length} 天（愛心優先、再比時段長短）` : ""}</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
   };
-  const split = named.length && !days.length ? splitTwoGroups(validNamed, dates) : null;
+  const split = named.length && !days.length ? splitTwoGroups(validNamed, dates, { organizer: organizerNick(), menu: MENU, cfg: { ...cfg } }) : null;
+  const orgPick = `<label class="note-grey">主揪（兩組都到場）：<select id="orgPick"><option value="">不指定</option>${validNamed.map((p) => `<option value="${esc(p.nick)}"${split && split.organizer === p.nick ? " selected" : ""}>${esc(p.nick)}</option>`).join("")}</select></label>`;
+  const splitNotes = !split ? "" : [
+    split.organizerBlocked ? "主揪在所有日期的所有時段都標了不行，無法讓主揪同時出席兩組。" : "",
+    split.organizerMissing ? "找不到主揪的填寫紀錄，已暫時不指定主揪。" : "",
+  ].filter(Boolean).map((t) => `<p class="note-grey">${t}</p>`).join("");
   const splitBox = !split ? ""
-    : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${split.groups.length
-      ? `<p class="note-grey">已自動分成兩組，各組取共同可行的日期與時段；先讓較小的一組人數最多，其次共同時段最多，再比日期早。</p>${split.groups.map(groupCard).join("")}`
-      : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">所有時段都標了不行、無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
+    : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${organizerFixed() ? "" : orgPick}${splitNotes}${split.groups.length
+      ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
+      : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">${split.organizer ? "與主揪沒有任何共同時段、" : "所有時段都標了不行、"}無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
   const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
   setHtmlKeepOpen($("results"), `
     ${splitBox}
