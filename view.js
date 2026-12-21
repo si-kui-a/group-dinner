@@ -47,7 +47,7 @@ export const top5Card = (p, i, all) => {
   const full = `<details class="dish-fold"><summary><span class="when-closed">${rest > 0 ? `+${rest} 道 • ` : ""}展開完整菜單</span><span class="when-open">收合</span></summary>${byCat(sorted, p)}</details>`;
   const chips = p.items.length ? `<div class="dish-wrap">${preview}${full}</div>` : '<div class="chips"><span class="empty">只有固定費用</span></div>';
   const range = p.lo == null ? "" : `區間 ${p.lo}–${p.hi}`;
-  const row = (label, n) => `<tr><td>${label}</td><td class="num">${n}</td></tr>`;
+  const row = (label, n) => `<tr${n === 0 ? ' class="zero"' : ""}><td>${label}</td><td class="num">${n}</td></tr>`;
   return `<div class="top-card${i === 0 ? " first" : ""}"><div class="top-head"><span class="rank">#${i + 1}</span><span class="pill-title">${FLOOR_NAME[p.floor]} • ${modeLabel(p)}</span><span class="st ${cls}">${tag}</span></div>
     <p class="note">${esc(p.label)}${range ? `・${range}` : ""}</p>${topDiff(p, all && all[0])}${chips}
     <table>${row(`包廂／座位（計 ${p.hours} 小時）`, p.roomRaw)}${row("人頭費（每人入場收一次）", p.headRaw)}${row(`公關（${p.hostessUnits} ${p.floor === "1" ? "× 10 分鐘" : "鐘"}）`, p.hostessRaw)}<tr class="fee-sep"><td colspan="2"></td></tr>${row("餐點", p.foodRaw)}${row("酒水", p.drinkRaw)}${row("服務費 10%", p.fee)}${p.credit ? row('<span class="credit-pill">人頭費抵餐飲</span>', `<span class="credit-pill">−${p.credit}</span>`) : ""}</table>
@@ -66,7 +66,8 @@ export const planCard = ({ r, l }) => {
       <div class="chips"><span class="note-grey">${label}</span>${pills.map((m) => `<span class="tag">${esc(m.name)}</span>`).join("")}</div>
       <details class="dish-fold"><summary><span class="when-closed">展開完整菜單（${c.items.length} 項）</span><span class="when-open">收合</span></summary><div class="chips">${c.items.map((m) => `<span class="tag">${esc(m.name)}</span>`).join("")}</div></details></li>`;
   }).join("");
-  const alts = alt ? `<p class="note">其他高票組合（同樣符合預算中位數）</p><ul class="combos">${alt}</ul>` : "";
+  const altSum = r.combos.slice(1).map((c, i) => `第 ${i + 2} 組每人 ${c.perPerson}`).join("、");
+  const alts = alt ? `<details class="combo-fold"><summary>其他高票組合（${r.combos.length - 1} 組，同樣符合預算中位數）<small>${altSum}</small></summary><ul class="combos">${alt}</ul></details>` : "";
   // Dish rows: grid (name | heart+votes | amount). First 5 stay visible, the rest fold into <details>.
   const dishRow = (m, cls = "") => `<div class="dish-row${cls}"><span class="dn">${esc(m.name)}${cls ? (r.cap == null ? "（尚無預算）" : "（超出預算）") : ""}</span><span class="hv" title="${m.votes} 票"><span aria-hidden="true">♡</span>${m.votes}</span><span class="amt">${rawLine(m, r.early)}</span></div>`;
   // Over-budget dishes stay listed with their price; the extra cost and per-person figure are shown in red.
