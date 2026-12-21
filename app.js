@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { calendarHtml, calendarDetail, esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
@@ -39,7 +39,12 @@ let selDate = "";
 
 // ---- inputs (rendered once so polling never steals focus) ----
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-const chip = (text, on, extra = "") => `<button type="button" class="chip ${extra}" aria-pressed="${on}">${esc(text)}</button>`;
+const chip = (text, on, attrs = "") => `<button type="button" class="chip" aria-pressed="${on}"${attrs ? ` ${attrs}` : ""}>${esc(text)}</button>`;
+
+// Hostess / KTV toggles plus the three pricing modes; `a` supplies each button's data-* attribute (plan list vs Top 5).
+const MODE_CHIPS = [["late", () => "原價（不限時間）"], ["early", () => `${EARLY_LABEL}（餐點半價）`], ["noon", () => NOON_LABEL]];
+const modeChips = (s, a) => chip("2F 預設含公關 1 鐘", s.hostess, a.hostess) + chip("1F 加 KTV 包廂", s.ktv, a.ktv)
+  + `<span class="seg">${MODE_CHIPS.map(([m, t]) => chip(t(), s.mode === m, a.mode(m))).join("")}</span>`;
 
 function renderWeek() {
   const head = `<span></span>${SLOTS.map((s) => `<span class="note">${esc(s.label)}</span>`).join("")}`;
@@ -50,19 +55,18 @@ function renderWeek() {
 }
 
 // Every date stays selectable; dates someone else has blocked are only dimmed.
+// One date button (M/D plus weekday); attrs carry the data-* hooks and aria state.
+const dayBtn = (d, attrs) => `<button type="button" class="chip day" ${attrs}>${md(d)}<small>${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}</small></button>`;
 function renderOffDate() {
   const others = people.filter((p) => p.nick && p.nick !== me.nick.trim());
   const open = new Set(openDates(others, dates));
   const mine = (d) => (me.offDates[d]?.length || 0) > 0;
   $("dateGrid").innerHTML = dates.map((d) => {
-    const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
-    const blocked = !open.has(d);
-    return `<button type="button" class="chip day" data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}"${blocked ? ' style="opacity:.55" title="已有人不行"' : ""}>${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
+    return dayBtn(d, `data-pick="${d}" data-mine="${mine(d)}" aria-pressed="${d === selDate}"${open.has(d) ? "" : ' style="opacity:.55" title="已有人不行"'}`);
   }).join("");
   $("hiddenNote").textContent = dates.length ? "" : "可填寫的日期（1/2–1/22）已全部過去，無法再標示不行的時間。";
   $("prefGrid").innerHTML = dates.map((d) => {
-    const wd = WEEKDAYS[new Date(d + "T00:00:00").getDay()];
-    return `<button type="button" class="chip day" data-pref="${d}" aria-pressed="${!!me.prefDates?.includes(d)}"${open.has(d) ? "" : ' style="opacity:.55" title="已有人不行"'}>${+d.slice(5, 7)}/${+d.slice(8)}<small>${wd}</small></button>`;
+    return dayBtn(d, `data-pref="${d}" aria-pressed="${!!me.prefDates?.includes(d)}"${open.has(d) ? "" : ' style="opacity:.55" title="已有人不行"'}`);
   }).join("");
   $("offSlots").innerHTML = selDate ? SLOTS.map((s) => `<button type="button" class="chip on-off" data-slot="${s.id}" aria-pressed="${!!me.offDates[selDate]?.includes(s.id)}" aria-label="${esc(s.label)} 不行">${esc(s.label)} ✕</button>`).join("") : "";
 }
@@ -72,21 +76,21 @@ function renderParty() {
   const n = heads(me);
   $("partyPick").innerHTML =
     `<span class="note">同行共幾人（含自己）</span><button type="button" class="chip" data-party="-1" aria-label="減少人數" ${n <= 1 ? "disabled" : ""}>−</button><b class="party-n">${n}</b><button type="button" class="chip" data-party="1" aria-label="增加人數" ${n >= MAX_EXTRA + 1 ? "disabled" : ""}>＋</button>`;
-  $("cosplayPick").innerHTML = chip("請代為詢問能否角色扮演", !!me.askCosplay).replace("<button", '<button data-cosplay="1"');
+  $("cosplayPick").innerHTML = chip("請代為詢問能否角色扮演", !!me.askCosplay, 'data-cosplay="1"');
 }
 
 function renderFloor() {
-  $("floorPick").innerHTML = FLOORS.map(([v, t]) => chip(t, me.floor === v).replace("<button", `<button data-floor="${v}"`)).join("");
+  $("floorPick").innerHTML = FLOORS.map(([v, t]) => chip(t, me.floor === v, `data-floor="${v}"`)).join("");
 }
 
 // Food shows its half price once I accept finishing by 20:00 (drinks are never discounted).
 const shownPrice = (m) => withFee(m.price * (me.early && m.kind === "food" ? 0.5 : 1));
 function renderEarly() {
-  $("earlyPick").innerHTML = chip(`接受${EARLY_LABEL}（餐點半價）`, !!me.early).replace("<button", '<button data-early="1"');
+  $("earlyPick").innerHTML = chip(`接受${EARLY_LABEL}（餐點半價）`, !!me.early, 'data-early="1"');
 }
 // Longest stay I can do; the plans bill and recommend the median of everyone's answers.
 function renderStay() {
-  $("stayPick").innerHTML = [1, 2, 3].map((h) => chip(`${h} 小時${h === CAP_HOURS ? "以上" : ""}`, me.hours === h).replace("<button", `<button data-stay="${h}"`)).join("");
+  $("stayPick").innerHTML = [1, 2, 3].map((h) => chip(`${h} 小時${h === CAP_HOURS ? "以上" : ""}`, me.hours === h, `data-stay="${h}"`)).join("");
 }
 const dishRow = (m) => `<div class="dish${me.dishes.includes(m.id) ? " picked" : ""}" data-row="${m.id}"><label><input type="checkbox" data-dish="${m.id}" ${me.dishes.includes(m.id) ? "checked" : ""}> ${esc(m.name)}</label><span class="votes" data-votes="${m.id}"></span><span class="price">${shownPrice(m)}</span></div>`;
 function group(items, head) {
@@ -178,11 +182,12 @@ function renderNow() {
   const stay = stayHours(named);
   const when = (x) => {
     const w = slotWindow(x.slot, stay, rows.find((r) => r.date === x.date), viewMode === "early" ? FINISH_BY : Infinity);
-    return `${+x.date.slice(5, 7)}/${+x.date.slice(8)}（週${WEEKDAYS[new Date(x.date + "T00:00:00").getDay()]}）${clock(w.start)}–${clock(w.end)}`;
+    return `${dayLabel(x.date)}${clock(w.start)}–${clock(w.end)}`;
   };
   const slots5 = named.length ? topSlots(rows, named, 5, viewMode === "early" ? FINISH_BY : Infinity) : [];
-  const who = (nick) => esc(nick) + (heads(named.find((p) => p.nick === nick) || {}) > 1 ? `＋${heads(named.find((p) => p.nick === nick)) - 1}` : "");
-  const lateNote = (x) => (x.notEarly.length ? `・<span class="tag">無法在 20:00 前完食 ${x.notEarly.reduce((t, n) => t + heads(named.find((p) => p.nick === n)), 0)} 人</span>：${x.notEarly.filter(validNick).map(who).join("、")}` : "");
+  const byNick = new Map(named.map((p) => [p.nick, p]));
+  const who = (nick) => esc(nick) + (heads(byNick.get(nick) || {}) > 1 ? `＋${heads(byNick.get(nick)) - 1}` : "");
+  const lateNote = (x) => (x.notEarly.length ? `・<span class="tag">無法在 20:00 前完食 ${x.notEarly.reduce((t, n) => t + heads(byNick.get(n)), 0)} 人</span>：${x.notEarly.filter(validNick).map(who).join("、")}` : "");
   const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）；${slots5[0].blocked.length ? `<span class="st st-miss">${slots5[0].lostHeads} 人不行</span> ${slots5[0].blocked.filter(validNick).map(who).join("、")}` : "全員可"}${lateNote(slots5[0])}</p>` : "";
   // Two-line slot card: date + status pill, then the "who can't" / "not there by 20:00" notes.
   const top5 = named.length
@@ -218,7 +223,6 @@ function renderNow() {
   const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN, dishes: top5Cfg.dishes }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
   const scopeName = scopeGroup ? ` · ${["第一組", "第二組"][scopeIdx]}（${scopeGroup.heads} 人）` : "";
 
-  const dayLabel = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）`;
   // One headcount basis for every "N 人不行" in this block: the same valid-nick list, anyone blocked in any slot that day.
   const tally = {};
   named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
@@ -239,7 +243,7 @@ function renderNow() {
     split.extrasDropped.length ? `${split.extrasDropped.map(who).join("、")} 與主揪（及其他追加者）沒有共同時段，無法兩組都到，已略過。` : "",
   ].filter(Boolean).map((t) => `<p class="note-grey">${t}</p>`).join("");
   const sharedOthers = !split ? [] : split.shared.filter((n) => n !== split.organizer);
-  const extrasPick = !split || !split.candidates.length ? "" : `<p class="note-grey">另外要兩組都到場的人（預設只有主揪；只算他有空的日期，點選可追加或取消）：</p><div class="chips">${split.candidates.map((n) => chip(n, sharedOthers.includes(n)).replace("<button", `<button data-xtra="${esc(n)}"`)).join("")}</div>`;
+  const extrasPick = !split || !split.candidates.length ? "" : `<p class="note-grey">另外要兩組都到場的人（預設只有主揪；只算他有空的日期，點選可追加或取消）：</p><div class="chips">${split.candidates.map((n) => chip(n, sharedOthers.includes(n), `data-xtra="${esc(n)}"`)).join("")}</div>`;
   const splitBox = !split ? ""
     : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${organizerFixed() ? "" : orgPick}${extrasPick}${splitNotes}${split.groups.length
       ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
@@ -252,7 +256,7 @@ function renderNow() {
     <h3>樓層票數</h3>
     <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受${EARLY_LABEL} <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
     <h3>前五組日期與時段</h3>
-    <span class="seg cap" role="group" aria-label="顯示方式">${chip("前五組", slotsView === "list").replace("<button", '<button data-slots-view="list"')}${chip("日曆（全期間）", slotsView === "cal").replace("<button", '<button data-slots-view="cal"')}</span>
+    <span class="seg cap" role="group" aria-label="顯示方式">${chip("前五組", slotsView === "list", 'data-slots-view="list"')}${chip("日曆（全期間）", slotsView === "cal", 'data-slots-view="cal"')}</span>
     ${slotsView === "cal"
     ? (named.length ? calendarHtml(dates, (d) => dayOffGroups(validNamed, d), calPick, undefined, { total, hearts: tally }) + calendarDetail(calPick, dayOffGroups(validNamed, calPick), who, undefined, total) : '<p class="empty">尚無資料</p>')
     : top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}
@@ -261,18 +265,14 @@ function renderNow() {
     <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
     ${recommend}
     <div class="chips plan-filter">
-      ${chip("2F 預設含公關 1 鐘", cfg.hostess !== 0).replace("<button", '<button data-cfg="hostess"')}
-      ${chip("1F 加 KTV 包廂", ktv1).replace("<button", '<button data-view-ktv="1"')}
-      <span class="seg">${chip("原價（不限時間）", viewMode === "late").replace("<button", '<button data-view="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, viewMode === "early").replace("<button", '<button data-view="early"')}${chip(NOON_LABEL, viewMode === "noon").replace("<button", '<button data-view="noon"')}</span>
+      ${modeChips({ hostess: cfg.hostess !== 0, ktv: ktv1, mode: viewMode }, { hostess: 'data-cfg="hostess"', ktv: 'data-view-ktv="1"', mode: (m) => `data-view="${m}"` })}
     </div>
     ${viewMode === "late" ? "" : `<p class="note-grey">${viewMode === "early" ? "只列 20:00 前開始的時段，半價限餐點、須 20:00 前吃完。" : `餐點不半價（官方未說明），${FOOD_FROM}:00 後才供餐。`}</p>`}
     ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}
         <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}${scopeName}</h3>
-    ${split && split.groups.length ? `<span class="seg cap" role="group" aria-label="Top 5 對象">${chip(`全員（${total} 人）`, !scopeGroup).replace("<button", '<button data-scope="all"')}${chip(`第一組（${split.groups[0].heads} 人）`, scopeIdx === 0).replace("<button", '<button data-scope="A"')}${chip(`第二組（${split.groups[1].heads} 人）`, scopeIdx === 1).replace("<button", '<button data-scope="B"')}</span>` : ""}
+    ${split && split.groups.length ? `<span class="seg cap" role="group" aria-label="Top 5 對象">${chip(`全員（${total} 人）`, !scopeGroup, 'data-scope="all"')}${chip(`第一組（${split.groups[0].heads} 人）`, scopeIdx === 0, 'data-scope="A"')}${chip(`第二組（${split.groups[1].heads} 人）`, scopeIdx === 1, 'data-scope="B"')}</span>` : ""}
     <div class="chips plan-filter">
-      ${chip("2F 預設含公關 1 鐘", top5Cfg.hostess !== 0).replace("<button", '<button data-top="hostess"')}
-      ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
-      <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
+      ${modeChips({ hostess: top5Cfg.hostess !== 0, ktv: top5Cfg.ktv, mode: top5Cfg.mode }, { hostess: 'data-top="hostess"', ktv: 'data-top="ktv"', mode: (m) => `data-top="${m}"` })}
     </div>
     ${example ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${scopeGroup ? scopeGroup.heads : total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝${scopeGroup ? `這一組 ${scopeGroup.heads}` : `全員 ${total}`} 人）　<label>目標餐點數 <input type="number" id="top5Dishes" min="1" max="99" inputmode="numeric" placeholder="不限" value="${top5Cfg.dishes || ""}" style="width:4.5em"> 道</label>（留空＝不限；票數不足時依同一套加權補菜）${prefDays.length && !scopeGroup ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
