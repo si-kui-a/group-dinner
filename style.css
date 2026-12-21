@@ -403,3 +403,20 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .chips.plan-filter { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
   .chips.plan-filter .chip, .chips.plan-filter .seg { flex: 0 0 auto; }
 }
+/* Layout polish: type scale 26/16.5/14/12, two columns >=960px, folded quotes, share preview ratio. */
+.total b, .top-card .total span b { font-size: 26px; line-height: 1.2; }
+.note-list { font-size: 14px; }
+.note, .note-grey, .hint, .plan-card .meta { font-size: 12px; color: #738FAD; }
+.quote-fold { margin: .4rem 0; }
+.quote-fold > summary { cursor: pointer; font-size: 14px; color: #738FAD; min-height: 44px; display: flex; align-items: center; }
+.sc-preview { display: block; width: auto; max-width: 100%; max-height: 75vh; margin: 0 auto; object-fit: contain; }
+.col-a, .col-b { min-width: 0; }
+@media (min-width: 768px) {
+  .top5 { align-items: stretch; }
+  .top-card > :last-child { margin-top: 0; }
+}
+@media (min-width: 960px) {
+  main { max-width: 1080px; }
+  #survey:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  #survey > .jump-bar, #survey > .cute-results, #survey > .cute-sticky { grid-column: 1 / -1; }
+}
