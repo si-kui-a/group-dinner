@@ -33,6 +33,8 @@
   <p id="mode" class="note"></p>
   <nav class="jump-bar" aria-label="快速跳到段落"><a href="#s-nick">1 暱稱</a><a href="#when">2 時間</a><a href="#s-floor">3 樓層預算</a><a href="#s-menu">4 餐點</a><a href="#s-submit">5 送出</a><a href="#s-results">結果</a></nav>
 
+  <div id="survey">
+  <div class="col-a">
   <section id="s-nick">
     <h2><span class="cute-num">1</span>暱稱</h2>
     <input id="nick" maxlength="20" placeholder="自己取一個，例如：小圓" autocomplete="off">
@@ -72,6 +74,8 @@
     <div id="stayPick" class="chips"></div>
   </section>
 
+  </div>
+  <div class="col-b">
   <section id="s-menu">
     <h2><span class="cute-num">4</span>想吃／想喝</h2>
     <p class="note">價格含一成服務費；深藍底是你勾的，淡藍底是別人有票的。餐點兩層共用，酒水依樓層分開。</p>
@@ -86,6 +90,7 @@
     <p id="submitNote" class="note" aria-live="polite"></p>
   </section>
 
+  </div>
   <section class="cute-results" id="s-results">
     <h2>結果</h2>
     <div id="results"></div>
@@ -96,16 +101,17 @@
     <ul class="note-list">
       <li>1F 開放桌不用訂位、不收包廂費；KTV 包廂另收包廂費（方案卡可加選）。</li>
     </ul>
-    <p class="note">官方公告轉述；午場、半價、人頭費、KTV 包廂已併入方案卡與選項。半價是否須 20:00 前吃完，官方原文只說「進來」，待確認。</p>
+    <details class="quote-fold"><summary>官方公告轉述（展開看全文）</summary><p class="note">官方公告轉述；午場、半價、人頭費、KTV 包廂已併入方案卡與選項。半價是否須 20:00 前吃完，官方原文只說「進來」，待確認。</p></details>
     <h2>網友心得（轉述，非官方）</h2>
-    <ul class="note-list">
+    <details class="quote-fold"><summary>展開 4 則心得</summary><ul class="note-list">
       <li>1F 可只用餐，無低消，只收人頭費；需點一位公關，另有公關費。不提供外帶。</li>
       <li>20:00 前完食餐點半價（只限餐點，酒水全價；須在 20:00 前吃完，只是 20:00 前進場並不算；社群貼文說 1F 也適用）。1F 是大舞廳開放座位與舞池區。</li>
       <li>網友推薦：酸辣湯、炸雞腿、炸水餃。</li>
       <li>有煙味，沒有無菸室。</li>
-    </ul>
+    </ul></details>
     <p class="note">來源為社群貼文與留言，價格與規定以現場為準。</p>
   </section>
+  </div>
 </main>
 <script type="module" src="app.js"></script>
 </body>
