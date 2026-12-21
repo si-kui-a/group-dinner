@@ -111,7 +111,16 @@ function menuAct(b) {
     if (on) menu.querySelectorAll("details").forEach((d) => (d.open = true));
   } else menu.querySelectorAll("details").forEach((d) => (d.open = true));
 }
+let dishRows = null; // id -> [row, votes label]; rebuilt after the menu markup is replaced
+// Early-bird only changes food prices: patch the price text instead of rebuilding every row.
+function refreshPrices() {
+  for (const m of MENU) {
+    const el = document.querySelector(`[data-row="${m.id}"] .price`);
+    if (el) el.textContent = shownPrice(m);
+  }
+}
 function renderMenu() {
+  dishRows = null;
   const food = MENU.filter((x) => x.floor === "all");
   // One drinks block for both floors: shared items first, then each floor's own (tagged by floor).
   const drinks = ["all", "2", "1"].flatMap((f) => MENU.filter((x) => x.kind !== "food" && x.floor === f));
@@ -138,7 +147,18 @@ function renderOffHint() {
   $("offSummary").textContent = dates.length ? `你目前有 ${marked} 天標了不行，其餘 ${free} 天都算可以。${warn}` : "";
 }
 
-function renderResults() {
+// Every redraw request goes through scheduleRender(): requests in the same tick (or a typing burst)
+// collapse into one render, the earliest requested time wins, so typing is throttled, never starved.
+// Do not call renderNow() from anywhere else (tests/render-entry.test.mjs enforces this).
+let renderTimer = 0, renderDue = Infinity, lastResultsHtml = "";
+function scheduleRender(wait = 0) {
+  const due = Date.now() + wait;
+  if (renderTimer && renderDue <= due) return;
+  clearTimeout(renderTimer);
+  renderDue = due;
+  renderTimer = setTimeout(() => { renderTimer = 0; renderDue = Infinity; renderNow(); }, wait);
+}
+function renderNow() {
   renderOffHint();
   const named = roster();
   const rows = availability(named, dates);
@@ -225,7 +245,7 @@ function renderResults() {
       ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
       : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">${split.organizer ? "與主揪沒有任何共同時段、" : "所有時段都標了不行、"}無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
   const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
-  setHtmlKeepOpen($("results"), `
+  const html = `
     ${splitBox}
     <h3>參與者（${total}）</h3>
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
@@ -260,19 +280,22 @@ function renderResults() {
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
     <div class="top5">${plans5.map(top5Card).join("")}</div>
     ${shareBox}
-    <p class="note">價格以現場為準。</p>`);
+    <p class="note">價格以現場為準。</p>`;
+  // Identical markup (e.g. a poll that changed nothing visible) skips DOM replace and canvas repaint.
+  if (html !== lastResultsHtml) {
+    lastResultsHtml = html;
+    setHtmlKeepOpen($("results"), html);
+    sc.paint();
+  }
 
-  sc.paint();
-
-  const count = (id) => named.reduce((s, p) => s + (p.dishes?.includes(id) ? heads(p) : 0), 0);
-  const top = Math.max(1, ...MENU.map((m) => count(m.id)));
-  for (const m of MENU) {
-    const v = count(m.id);
-    const row = document.querySelector(`[data-row="${m.id}"]`);
-    if (!row) continue;
+  const top = Math.max(1, ...Object.values(dishVotes));
+  if (!dishRows) dishRows = new Map([...document.querySelectorAll("[data-row]")].map((r) => [r.dataset.row, [r, r.querySelector(".votes")]]));
+  for (const [id, [row, label]] of dishRows) {
+    const v = dishVotes[id] || 0;
     row.style.setProperty("--v", v / top);
     row.classList.toggle("voted", v > 0);
-    row.querySelector(".votes").textContent = v ? `♡ ${v}` : "";
+    const t = v ? `♡ ${v}` : "";
+    if (label.textContent !== t) label.textContent = t;
   }
 }
 
@@ -289,7 +312,7 @@ async function poll() {
     if (c) cfg = { ...cfg, ...c };
     people = rows.filter((r) => r.nick !== CONFIG_NICK).map(normalizePerson);
     renderOffDate();
-    renderResults();
+    scheduleRender();
     $("mode").textContent = store.mode === "local" ? "本機測試模式：資料只存在這個瀏覽器。" : "";
   } catch {
     $("mode").textContent = "連線不穩，自動重試中。";
@@ -297,10 +320,11 @@ async function poll() {
 }
 
 // Any change only updates the local draft and the live preview; nothing reaches the database until submit().
-function touch() {
+function touch(wait = 0) {
   if (!locked()) localStorage.setItem(`gd:draft:${room}`, JSON.stringify(me));
-  renderResults();
+  scheduleRender(wait);
 }
+const TYPING_WAIT = 250; // keystrokes in nick/budget re-render at most this often
 const say = (t) => { $("submitNote").textContent = t; };
 function applyLock() {
   const on = locked();
@@ -355,35 +379,35 @@ document.addEventListener("click", (e) => {
   if (b.dataset.scope) {
     top5Scope = b.dataset.scope;
     top5Cfg.heads = 0; // a typed head count belongs to one audience; the placeholder shows the new default
-    return renderResults();
+    return scheduleRender();
   }
   if (b.dataset.xtra) {
     const n = b.dataset.xtra;
     extraNicks = extraNicks.includes(n) ? extraNicks.filter((x) => x !== n) : [...extraNicks, n];
     localStorage.setItem(`gd:orgx:${room}`, JSON.stringify(extraNicks));
-    return renderResults();
+    return scheduleRender();
   }
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess === 0 ? null : 0;
     else if (b.dataset.top === "ktv") top5Cfg.ktv = !top5Cfg.ktv;
     else top5Cfg.mode = b.dataset.top;
-    return renderResults();
+    return scheduleRender();
   }
   if (b.dataset.slotsView) {
     slotsView = b.dataset.slotsView;
-    return renderResults();
+    return scheduleRender();
   }
   if (b.dataset.cal) {
     calPick = calPick === b.dataset.cal ? "" : b.dataset.cal;
-    return renderResults();
+    return scheduleRender();
   }
   if (b.dataset.viewKtv) {
     ktv1 = !ktv1;
-    return renderResults();
+    return scheduleRender();
   }
   if (b.dataset.view) {
     viewMode = b.dataset.view;
-    return renderResults();
+    return scheduleRender();
   }
   if (b.dataset.cfg === "hostess") {
     cfg.hostess = cfg.hostess === 0 ? null : 0;
@@ -399,7 +423,7 @@ document.addEventListener("click", (e) => {
   } else if (b.dataset.early) {
     me.early = !me.early;
     renderEarly();
-    renderMenu();
+    refreshPrices();
   } else if (b.dataset.stay) {
     me.hours = +b.dataset.stay;
     renderStay();
@@ -426,12 +450,12 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "top5Dishes") {
     const v = Math.floor(+e.target.value);
     top5Cfg.dishes = v > 0 ? Math.min(99, v) : 0;
-    return renderResults();
+    return scheduleRender();
   }
   if (e.target.id === "top5Heads") {
     const v = Math.floor(+e.target.value);
     top5Cfg.heads = v > 0 ? Math.min(99, v) : 0;
-    return renderResults();
+    return scheduleRender();
   }
   const t = e.target;
   if (t.dataset.dish) {
@@ -441,11 +465,11 @@ document.addEventListener("change", (e) => {
     touch();
   }
 });
-$("nick").addEventListener("input", (e) => { me.nick = e.target.value; say(""); touch(); });
+$("nick").addEventListener("input", (e) => { me.nick = e.target.value; say(""); touch(TYPING_WAIT); });
 $("budget").addEventListener("input", (e) => {
   me.budget = +e.target.value > 0 ? +e.target.value : null;
   $("budgetWarn").hidden = !budgetLow(me.budget);
-  touch();
+  touch(TYPING_WAIT);
 });
 $("submit").addEventListener("click", submit);
 
