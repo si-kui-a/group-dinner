@@ -335,7 +335,8 @@ export function pickTop(list, limit = 5) {
 /// cfg: { hours, early, noon, hostess, ktv } (ktv = 1F only: add the dance hall's KTV room fee; open tables are free) (noon = enter 13:00-18:00: no head fee, no half price) — hostess = number of hostess units (2F: 鐘, 1F: 10 min)
 export function plan(floor, people, menu, cfg) {
   const voters = people; // everyone counts on both floors
-  const n = headCount(voters);
+  // cfg.heads (optional, typed by the user) overrides the head count for room/head fees and the budget; dish votes are unchanged.
+  const n = Math.floor(+cfg.heads) > 0 ? Math.min(99, Math.floor(+cfg.heads)) : headCount(voters);
   if (!voters.length) return null;
   // Each head carries its person's budget, so a group of 3 weighs 3 in the median.
   const cap = median(voters.flatMap((p) => Array(heads(p)).fill(p.budget)).filter((b) => b > 0));

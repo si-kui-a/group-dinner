@@ -92,10 +92,11 @@ test("app.js wiring: 1F KTV toggle is UI-only and reaches both plan sources", as
   assert.doesNotMatch(src, /store\.save\([^)]*ktv/);
 });
 
-test("Top 5 date scenario: attendees come from attendeesOn and the date stays UI-only", async () => {
+test("Top 5 typed headcount: a number input feeds plan heads and stays UI-only", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(src, /attendeesOn\(named, top5Cfg\.date\)/);
-  assert.match(src, /data-top-date/);
-  assert.doesNotMatch(src, /store\.save\([^)]*top5Cfg\.date/);
+  assert.match(src, /id="top5Heads"/);
+  assert.match(src, /heads: typedN/);
+  assert.doesNotMatch(src, /data-top-date/);
+  assert.doesNotMatch(src, /store\.save\([^)]*top5Cfg\.heads/);
 });

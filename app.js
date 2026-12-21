@@ -20,7 +20,7 @@ let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
 // Set only after the final submit succeeded; this nick can no longer be edited from this browser.
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
-let top5Cfg = { hostess: 0, ktv: false, mode: "late", date: "" }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
+let top5Cfg = { hostess: 0, ktv: false, mode: "late", heads: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
 let viewMode = "late"; // UI-only (never saved): "late" | "early" | "noon" — which entry the floor cards show
 const modeOf = (p) => (p.early ? "early" : p.noon ? "noon" : "late");
 let timer = null;
@@ -165,10 +165,9 @@ function renderResults() {
   const planPeople = example ? [{ nick: "範例", budget: 1500, hours: 3, early: true, floor: "2", dishes: MENU.slice(0, 3).map((m) => m.id) }] : named;
   // Optional day: price the plans for the people who can actually come that day (UI-only, "" = everyone).
   const prefDays = [...new Set(named.flatMap((p) => p.prefDates || []))].filter((d) => dates.includes(d)).sort();
-  if (!prefDays.includes(top5Cfg.date)) top5Cfg.date = "";
-  const dayPeople = !example && top5Cfg.date ? attendeesOn(named, top5Cfg.date) : planPeople;
-  const dayN = headCount(dayPeople);
-  const plans5 = !dayPeople.length ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
+  const dayPeople = planPeople;
+  const typedN = !example && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
+  const plans5 = !dayPeople.length ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
 
   const tally = {};
   named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
@@ -203,8 +202,7 @@ function renderResults() {
       ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
       <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
     </div>
-    ${prefDays.length ? `<div class="chips"><span class="note-grey">搭配日期人數：</span>${chip(`全員 ${total} 人`, !top5Cfg.date).replace("<button", `<button data-top-date=""`)}${prefDays.map((d) => chip(`${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`, top5Cfg.date === d).replace("<button", `<button data-top-date="${d}"`)).join("")}</div>` : ""}
-    ${top5Cfg.date ? `<p class="note-grey">以 ${dayN} 人試算：${+top5Cfg.date.slice(5, 7)}/${+top5Cfg.date.slice(8)} 沒有標「不行」，且把這天列為期望日期（或沒填期望日期）的人。</p>` : ""}
+    ${example ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝全員 ${total} 人）${prefDays.length ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
     ${!plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
@@ -296,10 +294,6 @@ document.addEventListener("click", (e) => {
   if (!b || b.id === "submit") return;
   if (b.dataset.scAct) return sc.action(b.dataset.scAct);
   if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
-  if (b.dataset.topDate !== undefined) {
-    top5Cfg.date = b.dataset.topDate;
-    return renderResults();
-  }
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
     else if (b.dataset.top === "ktv") top5Cfg.ktv = !top5Cfg.ktv;
@@ -352,6 +346,11 @@ document.addEventListener("click", (e) => {
   touch();
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "top5Heads") {
+    const v = Math.floor(+e.target.value);
+    top5Cfg.heads = v > 0 ? Math.min(99, v) : 0;
+    return renderResults();
+  }
   const t = e.target;
   if (t.dataset.dish) {
     if (locked()) { t.checked = me.dishes.includes(t.dataset.dish); return; }
