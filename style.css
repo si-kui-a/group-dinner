@@ -424,7 +424,8 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 /* Narrow-screen overflow guard (<640px). Root cause: unbreakable share URL and nowrap chip rows widened the page. */
 html, body { max-width: 100%; overflow-x: clip; }
-main, section, .card, .card-body, .grid, .chips, .total, .card-head, .dish-row, .top-card, .join-box, .qr-card { box-sizing: border-box; max-width: 100%; min-width: 0; }
+main { min-width: 0; }
+section, .card, .card-body, .grid, .chips, .total, .card-head, .dish-row, .top-card, .join-box, .qr-card { box-sizing: border-box; max-width: 100%; min-width: 0; }
 #shareLink { display: block; overflow-wrap: anywhere; word-break: break-all; }
 .seg, .seg.cap { max-width: 100%; }
 @media (max-width: 639px) {
