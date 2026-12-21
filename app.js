@@ -194,7 +194,7 @@ function renderResults() {
   const scopeGroup = split && split.groups.length && scopeIdx >= 0 ? split.groups[scopeIdx] : null;
   const dayPeople = scopeGroup ? planPeople.filter((p) => scopeGroup.nicks.includes(p.nick)) : planPeople;
   const modeFits = (m) => !scopeGroup || m === "late" || scopeGroup.slots.includes("noon") || (m === "early" && scopeGroup.slots.includes("early"));
-  const typedN = !example && !scopeGroup && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
+  const typedN = !example && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
   const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN, dishes: top5Cfg.dishes }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
   const scopeName = scopeGroup ? ` · ${["第一組", "第二組"][scopeIdx]}（${scopeGroup.heads} 人）` : "";
 
@@ -254,7 +254,7 @@ function renderResults() {
       ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
       <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
     </div>
-    ${example || scopeGroup ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝全員 ${total} 人）　<label>目標餐點數 <input type="number" id="top5Dishes" min="1" max="99" inputmode="numeric" placeholder="不限" value="${top5Cfg.dishes || ""}" style="width:4.5em"> 道</label>（留空＝不限；票數不足時依同一套加權補菜）${prefDays.length ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
+    ${example ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${scopeGroup ? scopeGroup.heads : total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝${scopeGroup ? `這一組 ${scopeGroup.heads}` : `全員 ${total}`} 人）　<label>目標餐點數 <input type="number" id="top5Dishes" min="1" max="99" inputmode="numeric" placeholder="不限" value="${top5Cfg.dishes || ""}" style="width:4.5em"> 道</label>（留空＝不限；票數不足時依同一套加權補菜）${prefDays.length && !scopeGroup ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
     ${!modeFits(top5Cfg.mode) ? '<p class="note-grey">這一組的共同時段進不了這個時間模式，請改選「原價」或別的模式。</p>' : !plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
@@ -354,6 +354,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
   if (b.dataset.scope) {
     top5Scope = b.dataset.scope;
+    top5Cfg.heads = 0; // a typed head count belongs to one audience; the placeholder shows the new default
     return renderResults();
   }
   if (b.dataset.xtra) {
