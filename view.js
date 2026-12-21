@@ -1,6 +1,6 @@
 // Shared render helpers for the plan cards (single source: the open repo; synced to the original site).
 // Pure functions of their arguments: no DOM access and no module state.
-import { rawLine, WEEKDAYS, FLOOR_NAME, EARLY_LABEL, NOON_LABEL, FOOD_FROM } from "./core.js";
+import { rawLine, WEEKDAYS, md, dayLabel, FLOOR_NAME, EARLY_LABEL, NOON_LABEL, FOOD_FROM } from "./core.js";
 // One wording for the three pricing modes (regular / early-bird / noon entry), used by every card.
 export const modeLabel = (r) => (r.early ? EARLY_LABEL : r.noon ? NOON_LABEL : "原價");
 
@@ -114,7 +114,7 @@ export function calendarHtml(dates, groups, picked, label20 = "20前不便", opt
       ? `${g.offN ? `<span class="cal-off">不行 ${g.offN}</span>` : ""}${g.earlyN ? `<span class="cal-early">${esc(short)}<span class="cal-long">不便</span> ${g.earlyN}</span>` : ""}`
       : '<span class="cal-ok">皆可</span>';
     const h = opts.hearts?.[d] ? `<i class="cal-heart" aria-label="${opts.hearts[d]} 票">♡ ${opts.hearts[d]}</i>` : "";
-    return `<button type="button" class="cal-day ${calTier(g, opts.total)}" data-cal="${d}" aria-pressed="${d === picked}"><b>${+d.slice(5, 7)}/${+d.slice(8)}</b>${nums}${h}</button>`;
+    return `<button type="button" class="cal-day ${calTier(g, opts.total)}" data-cal="${d}" aria-pressed="${d === picked}"><b>${md(d)}</b>${nums}${h}</button>`;
   })];
   const head = WEEKDAYS.map((w) => `<span class="cal-wd">${w}</span>`).join("");
   const legend = '<p class="cal-legend note-grey"><span class="lg t1"></span>少 <span class="lg t2"></span>中 <span class="lg t3"></span>多人不行　<span aria-hidden="true">♡</span> 期望票數</p>';
@@ -128,5 +128,5 @@ export function calendarDetail(date, g, who, label20 = "20:00 前不便", total 
   const body = row("整天不行", g.off, "nm-off") + row(label20, g.early, "nm-early") + row("僅 20:00 後不便", g.late, "nm-late");
   const ok = total > 0 ? Math.max(0, total - (g.offN || 0) - (g.earlyN || 0) - (g.lateN || 0)) : null;
   const sum = ok == null ? "" : `<p class="cal-sum">全時段可出席 <b>${ok}</b>／${total} 人</p>`;
-  return `<div class="cal-detail"><b>${+date.slice(5, 7)}/${+date.slice(8)}（週${WEEKDAYS[new Date(`${date}T00:00:00`).getDay()]}）</b>${sum}${body || '<div class="slot-sub">全員可</div>'}</div>`;
+  return `<div class="cal-detail"><b>${dayLabel(date)}</b>${sum}${body || '<div class="slot-sub">全員可</div>'}</div>`;
 }

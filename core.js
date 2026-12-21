@@ -15,6 +15,8 @@ export const EARLY_LABEL = `${FINISH_BY}:00 前完食`; // single wording used b
 export const FOOD_FROM = 15; // official: food is served from 15:00, so a 13:00 entry cannot order food before then
 export const NOON_LABEL = `13–18 進場（免人頭費・${FOOD_FROM}:00 後供餐）`; // official: no head fee when entering 13:00-18:00; food stays full price
 export const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+export const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+export const dayLabel = (d) => `${md(d)}（週${WEEKDAYS[new Date(`${d}T00:00:00`).getDay()]}）`;
 export const FLOOR_NAME = { 1: "1F 舞廳", 2: "2F KTV" };
 
 // Rounded per line so the lines on screen always add up to the total.
