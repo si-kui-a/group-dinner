@@ -32,6 +32,7 @@ let calPick = ""; // UI-only: date picked in the calendar
 let viewMode = "late"; // UI-only (never saved): "late" | "early" | "noon" — which entry the floor cards show
 const modeOf = (p) => (p.early ? "early" : p.noon ? "noon" : "late");
 let timer = null;
+const POLL_MS = 10000; // the survey is slow-moving; 3 s was needless traffic
 const locked = () => !!finalNick && me.nick.trim() === finalNick;
 const dates = upcoming(dateRange(new Date(2027, 0, 2), 21), ymd(new Date())); // 1/2 .. 1/22, matches FIRST_DATE..LAST_DATE in core.js
 let selDate = "";
@@ -276,10 +277,15 @@ function renderResults() {
 }
 
 // ---- sync ----
+let lastSig = "";
 async function poll() {
   try {
     const rows = await store.list();
-    const c = rows.find((r) => r.nick === CONFIG_NICK);
+    // Nothing changed on the server: skip the whole redraw (it rebuilds the page and is the main cost of polling).
+    const sig = JSON.stringify(rows);
+    if (sig === lastSig) return;
+    lastSig = sig;
+    const c =rows.find((r) => r.nick === CONFIG_NICK);
     if (c) cfg = { ...cfg, ...c };
     people = rows.filter((r) => r.nick !== CONFIG_NICK).map(normalizePerson);
     renderOffDate();
@@ -462,5 +468,6 @@ $("submit").addEventListener("click", submit);
   applyLock();
   renderParty(); renderWeek(); renderOffDate(); renderFloor(); renderEarly(); renderStay(); renderMenu();
   await poll();
-  timer = setInterval(() => { if (!document.hidden) poll(); }, 3000);
+  timer = setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); }); // catch up at once on return
 })();
