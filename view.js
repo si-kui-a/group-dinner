@@ -96,24 +96,37 @@ export const planCard = ({ r, l }) => {
 };
 
 // Calendar of the whole period: one cell per date (Sunday-first rows), showing how many cannot come / cannot make it before 20:00.
-// groups(date) -> dayOffGroups result; picked = selected date or "". Pure: returns HTML only.
-export function calendarHtml(dates, groups, picked, label20 = "20前不便") {
+// groups(date) -> dayOffGroups result; picked = selected date or "". opts: total = headcount (tints the cell by how many are out),
+// hearts = {date: votes} for the small heart badge. Pure: returns HTML only.
+export const calTier = (g, total) => {
+  const out = (g.offN || 0) + (g.earlyN || 0);
+  if (!out) return "t0";
+  const r = total > 0 ? out / total : 1;
+  return r <= 0.2 ? "t1" : r <= 0.4 ? "t2" : "t3";
+};
+export function calendarHtml(dates, groups, picked, label20 = "20前不便", opts = {}) {
   if (!dates.length) return "";
   const lead = new Date(`${dates[0]}T00:00:00`).getDay();
+  const short = label20.replace("不便", "");
   const cells = [...Array(lead).fill('<span class="cal-pad"></span>'), ...dates.map((d) => {
     const g = groups(d);
     const nums = g.offN || g.earlyN
-      ? `${g.offN ? `<span class="cal-off">不行 ${g.offN}</span>` : ""}${g.earlyN ? `<span class="cal-early">${esc(label20)} ${g.earlyN}</span>` : ""}`
+      ? `${g.offN ? `<span class="cal-off">不行 ${g.offN}</span>` : ""}${g.earlyN ? `<span class="cal-early">${esc(short)}<span class="cal-long">不便</span> ${g.earlyN}</span>` : ""}`
       : '<span class="cal-ok">皆可</span>';
-    return `<button type="button" class="cal-day" data-cal="${d}" aria-pressed="${d === picked}"><b>${+d.slice(5, 7)}/${+d.slice(8)}</b>${nums}</button>`;
+    const h = opts.hearts?.[d] ? `<i class="cal-heart" aria-label="${opts.hearts[d]} 票">♡ ${opts.hearts[d]}</i>` : "";
+    return `<button type="button" class="cal-day ${calTier(g, opts.total)}" data-cal="${d}" aria-pressed="${d === picked}"><b>${+d.slice(5, 7)}/${+d.slice(8)}</b>${nums}${h}</button>`;
   })];
   const head = WEEKDAYS.map((w) => `<span class="cal-wd">${w}</span>`).join("");
-  return `<div class="cal"><div class="cal-grid">${head}${cells.join("")}</div></div>`;
+  const legend = '<p class="cal-legend note-grey"><span class="lg t1"></span>少 <span class="lg t2"></span>中 <span class="lg t3"></span>多人不行　<span aria-hidden="true">♡</span> 期望票數</p>';
+  return `<div class="cal"><div class="cal-grid">${head}${cells.join("")}</div>${legend}</div>`;
 }
-// Detail line for the picked date: who is out all day, who cannot make it before 20:00, who only loses the late slot.
-export function calendarDetail(date, g, who, label20 = "20:00 前不便") {
+// Detail for the picked date: who is out all day, who cannot make it before 20:00, who only loses the late slot,
+// as name capsules, plus how many can attend every slot (total - everyone listed).
+export function calendarDetail(date, g, who, label20 = "20:00 前不便", total = 0) {
   if (!date) return '<p class="note-grey">點日期看當天誰不行／不方便。</p>';
-  const row = (name, list) => (list.length ? `<div class="slot-sub"><b>${name}</b>：${list.map(who).join("、")}</div>` : "");
-  const body = row("整天不行", g.off) + row(label20, g.early) + row("僅 20:00 後不便", g.late);
-  return `<div class="cal-detail"><b>${+date.slice(5, 7)}/${+date.slice(8)}（週${WEEKDAYS[new Date(`${date}T00:00:00`).getDay()]}）</b>${body || '<div class="slot-sub">全員可</div>'}</div>`;
+  const row = (name, list, cls) => (list.length ? `<div class="slot-sub"><b>${name}</b>：${list.map((n) => `<span class="nm ${cls}">${who(n)}</span>`).join("")}</div>` : "");
+  const body = row("整天不行", g.off, "nm-off") + row(label20, g.early, "nm-early") + row("僅 20:00 後不便", g.late, "nm-late");
+  const ok = total > 0 ? Math.max(0, total - (g.offN || 0) - (g.earlyN || 0) - (g.lateN || 0)) : null;
+  const sum = ok == null ? "" : `<p class="cal-sum">全時段可出席 <b>${ok}</b>／${total} 人</p>`;
+  return `<div class="cal-detail"><b>${+date.slice(5, 7)}/${+date.slice(8)}（週${WEEKDAYS[new Date(`${date}T00:00:00`).getDay()]}）</b>${sum}${body || '<div class="slot-sub">全員可</div>'}</div>`;
 }

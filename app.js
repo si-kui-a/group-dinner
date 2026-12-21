@@ -184,19 +184,23 @@ function renderResults() {
   const typedN = !example && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
   const plans5 = !dayPeople.length ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
 
+  const dayLabel = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）`;
+  // One headcount basis for every "N 人不行" in this block: the same valid-nick list, anyone blocked in any slot that day.
+  const validNamed = named.filter((p) => validNick(p.nick));
+  const outHeads = (d) => { const g = dayOffGroups(validNamed, d); return g.offN + g.earlyN + g.lateN; };
   const tally = {};
   named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
   const prefList = Object.entries(tally).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
   const pref = prefList.length
-    ? `<h3>最期望的日期</h3><p>${prefList.map(([d, c]) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）♡ ${c}`).map(esc).join("・")}</p>`
+    ? `<h3>最期望的日期</h3><p class="pref-note note-grey">依 ♡ 票數排序，同票依日期先後。</p><p class="pref-caps">${prefList.map(([d, c]) => { const o = outHeads(d); return `<span class="pref-cap">${dayLabel(d)} <span class="hv"><span aria-hidden="true">♡</span>${c}</span>${o ? ` <small>${o}/${total} 人不行</small>` : " <small>全員可</small>"}</span>`; }).join("")}</p>`
     : "";
 
   // Date first: the day the most people can actually attend (attendeesOn), hearts only break ties.
-  const dayLabel = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）`;
   const bestDay = prefDays
-    .map((d) => ({ d, n: headCount(attendeesOn(named, d)), hearts: tally[d] || 0 }))
-    .sort((a, b) => b.n - a.n || b.hearts - a.hearts || a.d.localeCompare(b.d))[0];
-  const dateFirst = !named.length ? "" : `<section class="date-first"><h3>日期優先</h3>${bestDay ? `<p class="best-day">最高可能成行：<b>${dayLabel(bestDay.d)}</b>　可出席 ${bestDay.n}／${total} 人・♡ ${bestDay.hearts}</p>` : ""}${slots5.length ? `<p class="best-slot">可成行時段：<b>${when(slots5[0])}</b>${slots5[0].blocked.length ? `（${slots5[0].lostHeads} 人不行）` : "（全員可）"}</p>` : ""}${pref}</section>`;
+    .map((d) => ({ d, out: outHeads(d), hearts: tally[d] || 0 }))
+    .sort((x, y) => x.out - y.out || y.hearts - x.hearts || x.d.localeCompare(y.d))[0];
+  const bs = slots5[0];
+  const dateFirst = !named.length ? "" : `<section class="date-first"><h3>日期優先</h3>${bestDay ? `<p class="best-day">最高可能成行：<b>${dayLabel(bestDay.d)}</b>　${bestDay.out ? `${bestDay.out}/${total} 人不行` : `全員可（0/${total} 人不行）`}・♡ ${bestDay.hearts}</p><p class="note-grey">排序：不行人數少 → ♡ 票數多 → 日期早。</p>` : ""}${bs ? `<p class="best-slot">最佳候選時段：<b>${when(bs)}</b>（${bs.blocked.length ? `${bs.lostHeads}/${total} 人不行，` : ""}可出席 ${total - bs.lostHeads}/${total} 人${bs.blocked.length ? "，尚未全員到齊" : "，全員可"}）</p><p class="note-grey">排序：可出席人數多 → ♡ 票數多 → 不行人數少 → 日期早。</p>` : ""}${pref}</section>`;
   const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
   setHtmlKeepOpen($("results"), `
     ${dateFirst}
@@ -207,7 +211,7 @@ function renderResults() {
     <h3>前五組日期與時段</h3>
     <span class="seg cap" role="group" aria-label="顯示方式">${chip("前五組", slotsView === "list").replace("<button", '<button data-slots-view="list"')}${chip("日曆（全期間）", slotsView === "cal").replace("<button", '<button data-slots-view="cal"')}</span>
     ${slotsView === "cal"
-    ? (named.length ? calendarHtml(dates, (d) => dayOffGroups(named.filter((p) => validNick(p.nick)), d), calPick) + calendarDetail(calPick, dayOffGroups(named.filter((p) => validNick(p.nick)), calPick), who) : '<p class="empty">尚無資料</p>')
+    ? (named.length ? calendarHtml(dates, (d) => dayOffGroups(validNamed, d), calPick, undefined, { total, hearts: tally }) + calendarDetail(calPick, dayOffGroups(validNamed, calPick), who, undefined, total) : '<p class="empty">尚無資料</p>')
     : top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}
     <details class="fold"><summary>最多人選的餐點／酒水</summary>
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div></details>
