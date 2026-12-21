@@ -112,3 +112,19 @@ test("Top 5 typed headcount: a number input feeds plan heads and stays UI-only",
   assert.doesNotMatch(src, /data-top-date/);
   assert.doesNotMatch(src, /store\.save\([^)]*top5Cfg\.heads/);
 });
+
+test("app wires the Top 5 dish-count input to topPlans", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(src, /id="top5Dishes"/);
+  assert.match(src, /dishes: top5Cfg\.dishes/);
+  assert.match(src, /top5Cfg\.dishes\s*=/);
+});
+
+test("top5Card shows 'N 道（目標 K）' only when a dish-count target is set", () => {
+  const ppl = [{ nick: "a", floor: "2", budget: 6000, dishes: ["F-ro"], offDates: {}, offWeek: {} }];
+  const withK = topPlans(ppl, MENU, { hours: 3, hostess: 0, dishes: 2 }, 99)[0];
+  assert.match(top5Card(withK, 0), /目標 2）/);
+  const noK = topPlans(ppl, MENU, { hours: 3, hostess: 0 }, 99)[0];
+  assert.doesNotMatch(top5Card(noK, 0), /目標/);
+});

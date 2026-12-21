@@ -26,7 +26,7 @@ let extraNicks = (() => { try { return JSON.parse(localStorage.getItem(`gd:orgx:
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
 let top5Scope = "all"; // Top 5 audience when the people are split: "all" | "A" | "B"
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
-let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
+let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0, dishes: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
 let slotsView = "list"; // UI-only: "list" (top 5) | "cal" (whole-period calendar)
 let calPick = ""; // UI-only: date picked in the calendar
 let viewMode = "late"; // UI-only (never saved): "late" | "early" | "noon" — which entry the floor cards show
@@ -194,7 +194,7 @@ function renderResults() {
   const dayPeople = scopeGroup ? planPeople.filter((p) => scopeGroup.nicks.includes(p.nick)) : planPeople;
   const modeFits = (m) => !scopeGroup || m === "late" || scopeGroup.slots.includes("noon") || (m === "early" && scopeGroup.slots.includes("early"));
   const typedN = !example && !scopeGroup && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
-  const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
+  const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN, dishes: top5Cfg.dishes }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
   const scopeName = scopeGroup ? ` · ${["第一組", "第二組"][scopeIdx]}（${scopeGroup.heads} 人）` : "";
 
   const dayLabel = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）`;
@@ -253,7 +253,7 @@ function renderResults() {
       ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
       <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
     </div>
-    ${example || scopeGroup ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝全員 ${total} 人）${prefDays.length ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
+    ${example || scopeGroup ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝全員 ${total} 人）　<label>目標餐點數 <input type="number" id="top5Dishes" min="1" max="99" inputmode="numeric" placeholder="不限" value="${top5Cfg.dishes || ""}" style="width:4.5em"> 道</label>（留空＝不限；票數不足時依同一套加權補菜）${prefDays.length ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
     ${!modeFits(top5Cfg.mode) ? '<p class="note-grey">這一組的共同時段進不了這個時間模式，請改選「原價」或別的模式。</p>' : !plans5.length ? '<p class="note-grey">此設定下沒有可列的組合（例如沒有人接受 20:00 前完食）。</p>' : ""}
     ${!example && !plans5.some((p) => p.hits) ? '<p class="note-grey">還沒有人選餐點，以下為固定費用試算。</p>' : ""}
@@ -416,6 +416,11 @@ document.addEventListener("click", (e) => {
   touch();
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "top5Dishes") {
+    const v = Math.floor(+e.target.value);
+    top5Cfg.dishes = v > 0 ? Math.min(99, v) : 0;
+    return renderResults();
+  }
   if (e.target.id === "top5Heads") {
     const v = Math.floor(+e.target.value);
     top5Cfg.heads = v > 0 ? Math.min(99, v) : 0;

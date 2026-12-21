@@ -390,6 +390,26 @@ function wantedFill(voted, fits, balanced) {
   return out;
 }
 
+// Dish-count target (cfg.dishes = K, 0/unset = off): trim a set to its K highest-weight dishes, or top it up from the
+// rest of the floor's menu (unvoted dishes included) in the order wantedFill uses: weight, then a course group
+// not yet taken, then cheaper. Topping up stops at the budget ceiling `fits`, so a set may end short of K.
+export function fitCount(items, pool, K, fits) {
+  if (!(K > 0)) return items;
+  const byWeight = (a, b) => weight(b) - weight(a) || a.line - b.line || a.id.localeCompare(b.id);
+  const out = [...items].sort(byWeight).slice(0, K);
+  const have = new Set(out.map((m) => m.id));
+  const taken = new Set(out.map(groupOf));
+  let sum = out.reduce((s, m) => s + m.line, 0);
+  const rest = pool.filter((m) => !have.has(m.id));
+  while (out.length < K && rest.length) {
+    rest.sort((a, b) => weight(b) - weight(a) || taken.has(groupOf(a)) - taken.has(groupOf(b)) || a.line - b.line || a.id.localeCompare(b.id));
+    const m = rest.shift();
+    if (!fits(sum + m.line)) continue;
+    out.push(m); sum += m.line; taken.add(groupOf(m));
+  }
+  return out;
+}
+
 // Top-N dish/drink combinations across both floors x early-bird (finish by 20:00) / regular (hostess as in cfg).
 // Score order: inside the budget range first, then how many people want each dish (agree), then course balance, then budget fit.
 // With no budget entered there is no range: status "none", ordered by votes then price.
@@ -422,10 +442,15 @@ export function topPlans(people, menu, cfg, limit = 5) {
         ["精簡版", all.slice(0, 3)],
         ...r.combos.map((c, i) => [`預算內高票 ${i + 1}`, c.items]),
       ];
-      if (!r.voted.length) sets.push(["僅固定費用", []]);
+      // Dish-count target: typed by the user, never defaulted. K = 0 leaves every set as it was.
+      const K = Math.floor(+cfg.dishes) > 0 ? Math.min(99, Math.floor(+cfg.dishes)) : 0;
+      const fitsFill = (sum) => (r.cap == null ? true : fitsHi(sum));
+      if (K) sets.push(["依餐點數", []]);
+      if (!r.voted.length && !K) sets.push(["僅固定費用", []]);
       const seen = new Set();
       const voteSum = r.voted.reduce((s, m) => s + m.votes, 0);
-      for (const [label, items] of sets) {
+      for (const [label, rawItems] of sets) {
+        const items = K ? fitCount(rawItems, r.priced, K, fitsFill) : rawItems;
         const key = items.map((m) => m.id).sort().join();
         if (seen.has(key) || (!items.length && label !== "僅固定費用")) continue;
         seen.add(key);
@@ -446,11 +471,11 @@ export function topPlans(people, menu, cfg, limit = 5) {
         const fit = budget == null ? 0 : Math.max(0, 1 - Math.abs(total - budget) / budget);
         out.push({
           ...feeRows(r, items), roomRaw: r.roomRaw, headRaw: r.headRaw, hostessRaw: r.hostessRaw,
-          label, floor, early, noon, n: r.n, floorVotes: floorHeads[floor], items, agree, unanimous, balance, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
+          label, floor, early, noon, n: r.n, want: K, floorVotes: floorHeads[floor], items, agree, unanimous, balance, sum, foodSum: items.filter((m) => m.kind === "food").reduce((s, m) => s + m.line, 0),
           drinkSum: items.filter((m) => m.kind !== "food").reduce((s, m) => s + m.line, 0), total, perPerson: Math.ceil(total / r.n), hits, status, lo, hi, over,
           overPerPerson: Math.ceil(over / r.n), fixed: r.room + r.hostess + r.head, room: r.room, head: r.head, hostess: r.hostess, hours: r.hours, hostessUnits: r.hostessUnits, credit: r.creditable ? Math.min(r.head, sum) : 0,
           score: (status === "ok" ? (total >= lo ? 4 : 2) : 0) + // inside lo..hi beats merely under hi
- (floorTotal ? 1.5 * floorHeads[floor] / floorTotal : 0) + 2 * agree + 0.1 * Math.min(unanimous, 5) + 0.6 * balance + 0.4 * fit + 0.3 * hits / Math.max(1, voteSum),
+ (floorTotal ? 1.5 * floorHeads[floor] / floorTotal : 0) + 2 * agree + 0.1 * Math.min(unanimous, 5) + 0.6 * balance + 0.4 * fit + 0.3 * hits / Math.max(1, voteSum) + (K ? 0.8 * Math.max(0, 1 - Math.abs(items.length - K) / K) : 0),
         });
       }
     }
@@ -523,7 +548,7 @@ export function plan(floor, people, menu, cfg) {
     ...feeRows(raws, picked),
     roomRaw, headRaw, hostessRaw,
     floor, n, cap, hours, early, noon, ktv, earlyCount, room, roomRate: roomFee(floor, n), hostessUnits: units, roomName: roomName(floor, n), head, hostess, creditable, credit,
-    picked, skipped, combos, voted, itemsSum: sum, total: grand,
+    picked, skipped, combos, voted, priced, itemsSum: sum, total: grand,
     perPerson: Math.ceil(grand / n), // round up so the share is never understated
     fixedOnly: total(0), // cost with no food at all
     overBudget: budget != null && total(0) > budget,

@@ -175,3 +175,22 @@ test("budgetLow warns only for a positive budget under the hint floor", () => {
   assert.equal(budgetLow(null), false);
   assert.equal(budgetLow(0), false);
 });
+
+test("topPlans dish-count target: off by default, trims to K, tops up with unvoted dishes", () => {
+  const ppl = [P("a", { dishes: ["F-a", "F-b"] }), P("b", { dishes: ["F-a"] })];
+  const cfg = { hours: 3, hostess: 0 };
+  // No target typed: nothing changes and no card carries a target.
+  assert.ok(topPlans(ppl, menu, cfg, 99).every((p) => p.want === 0));
+  // K=1: every card holds at most 1 dish, and the kept dish is the most-voted one.
+  const one = topPlans(ppl, menu, { ...cfg, dishes: 1 }, 99).filter((p) => p.floor === "2");
+  assert.ok(one.length > 0 && one.every((p) => p.items.length === 1 && p.want === 1));
+  assert.ok(one.filter((p) => p.label === "最多人想吃").every((p) => p.items[0].id === "F-a"));
+  // K=3 with only 2 voted dishes: topped up by an unvoted one (2F drink C), 3 items on a card within budget.
+  const three = topPlans(ppl, menu, { ...cfg, dishes: 3 }, 99).filter((p) => p.floor === "2" && p.status === "ok");
+  assert.ok(three.some((p) => p.items.length === 3 && p.items.some((m) => m.id === "2-c" && m.votes === 0)));
+  // Totals still follow planTotal after trimming / topping up.
+  for (const p of three) {
+    const r = plan(p.floor, ppl, menu, { ...cfg, early: p.early, noon: p.noon });
+    assert.equal(p.total, planTotal(r, p.sum));
+  }
+});
