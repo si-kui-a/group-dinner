@@ -49,7 +49,7 @@ export const top5Card = (p, i, all) => {
   const range = p.lo == null ? "" : `區間 ${p.lo}–${p.hi}`;
   const row = (label, n) => `<tr${n === 0 ? ' class="zero"' : ""}><td>${label}</td><td class="num">${n}</td></tr>`;
   return `<div class="top-card${i === 0 ? " first" : ""}"><div class="top-head"><span class="rank">#${i + 1}</span><span class="pill-title">${FLOOR_NAME[p.floor]} • ${modeLabel(p)}</span><span class="st ${cls}">${tag}</span></div>
-    <p class="note">${esc(p.label)}${range ? `・${range}` : ""}</p>${topDiff(p, all && all[0])}${chips}
+    <p class="note">${esc(p.label)}${range ? `・${range}` : ""}${p.want ? `・${p.items.length} 道（目標 ${p.want}）` : ""}</p>${topDiff(p, all && all[0])}${chips}
     <table>${row(`包廂／座位（計 ${p.hours} 小時）`, p.roomRaw)}${row("人頭費（每人入場收一次）", p.headRaw)}${row(`公關（${p.hostessUnits} ${p.floor === "1" ? "× 10 分鐘" : "鐘"}）`, p.hostessRaw)}<tr class="fee-sep"><td colspan="2"></td></tr>${row("餐點", p.foodRaw)}${row("酒水", p.drinkRaw)}${row("服務費 10%", p.fee)}${p.credit ? row('<span class="credit-pill">人頭費抵餐飲</span>', `<span class="credit-pill">−${p.credit}</span>`) : ""}</table>
     <div class="total"><span>合計 <b>${p.total}</b></span><span>每人 <b>${p.perPerson}</b></span></div></div>`;
 };
