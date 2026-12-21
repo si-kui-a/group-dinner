@@ -416,3 +416,8 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   #survey:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
   #survey > .jump-bar, #survey > .cute-results, #survey > .cute-sticky { grid-column: 1 / -1; }
 }
+@media (max-width: 480px) {
+  /* Top 5 scope capsule: 3 labels must fit a 390px phone */
+  .seg.cap { overflow-x: auto; }
+  .seg.cap .chip { padding: 0 8px; font-size: 13px; }
+}
