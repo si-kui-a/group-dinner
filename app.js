@@ -14,13 +14,13 @@ const room = location.hash.slice(1) || "group-dinner";
 const store = createStore(room);
 
 const me = { nick: "", extra: 0, askCosplay: false, floor: null, budget: null, early: false, hours: CAP_HOURS, dishes: [], offDates: {}, offWeek: {}, prefDates: [] };
-let cfg = { early: false, hostess: 0 };
+let cfg = { early: false, hostess: null }; // hostess: null = floor default (2F adds 1 鐘), 0 = off
 let people = [];
 let savedNick = localStorage.getItem(`gd:me:${room}`) || "";
 // Set only after the final submit succeeded; this nick can no longer be edited from this browser.
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
-let top5Cfg = { hostess: 0, ktv: false, mode: "late", heads: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
+let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
 let viewMode = "late"; // UI-only (never saved): "late" | "early" | "noon" — which entry the floor cards show
 const modeOf = (p) => (p.early ? "early" : p.noon ? "noon" : "late");
 let timer = null;
@@ -176,21 +176,27 @@ function renderResults() {
     ? `<h3>最期望的日期</h3><p>${prefList.map(([d, c]) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）♡ ${c}`).map(esc).join("・")}</p>`
     : "";
 
+  // Date first: the day the most people can actually attend (attendeesOn), hearts only break ties.
+  const dayLabel = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}（週${WEEKDAYS[new Date(d + "T00:00:00").getDay()]}）`;
+  const bestDay = prefDays
+    .map((d) => ({ d, n: headCount(attendeesOn(named, d)), hearts: tally[d] || 0 }))
+    .sort((a, b) => b.n - a.n || b.hearts - a.hearts || a.d.localeCompare(b.d))[0];
+  const dateFirst = !named.length ? "" : `<section class="date-first"><h3>日期優先</h3>${bestDay ? `<p class="best-day">最高可能成行：<b>${dayLabel(bestDay.d)}</b>　可出席 ${bestDay.n}／${total} 人・♡ ${bestDay.hearts}</p>` : ""}${slots5.length ? `<p class="best-slot">可成行時段：<b>${when(slots5[0])}</b>${slots5[0].blocked.length ? `（${slots5[0].lostHeads} 人不行）` : "（全員可）"}</p>` : ""}${pref}</section>`;
   const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
   setHtmlKeepOpen($("results"), `
+    ${dateFirst}
     <h3>參與者（${total}）</h3>
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>
     <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受${EARLY_LABEL} <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
     <h3>前五組日期與時段</h3>
     ${top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}
-    ${pref}
-    <h3>最多人選的餐點／酒水</h3>
-    <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
+    <details class="fold"><summary>最多人選的餐點／酒水</summary>
+    <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div></details>
     <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
     ${recommend}
     <div class="chips">
-      ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", cfg.hostess > 0).replace("<button", '<button data-cfg="hostess"')}
+      ${chip("2F 預設含公關 1 鐘", cfg.hostess !== 0).replace("<button", '<button data-cfg="hostess"')}
       ${chip("1F 加 KTV 包廂", ktv1).replace("<button", '<button data-view-ktv="1"')}
       <span class="seg">${chip("原價（不限時間）", viewMode === "late").replace("<button", '<button data-view="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, viewMode === "early").replace("<button", '<button data-view="early"')}${chip(NOON_LABEL, viewMode === "noon").replace("<button", '<button data-view="noon"')}</span>
     </div>
@@ -198,7 +204,7 @@ function renderResults() {
     ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}
     <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}</h3>
     <div class="chips">
-      ${chip("公關 +1（2F 一鐘／1F 10 分鐘）", top5Cfg.hostess > 0).replace("<button", '<button data-top="hostess"')}
+      ${chip("2F 預設含公關 1 鐘", top5Cfg.hostess !== 0).replace("<button", '<button data-top="hostess"')}
       ${chip("1F 加 KTV 包廂", top5Cfg.ktv).replace("<button", '<button data-top="ktv"')}
       <span class="seg">${chip("原價（不限時間）", top5Cfg.mode === "late").replace("<button", '<button data-top="late"')}${chip(`${EARLY_LABEL}（餐點半價）`, top5Cfg.mode === "early").replace("<button", '<button data-top="early"')}${chip(NOON_LABEL, top5Cfg.mode === "noon").replace("<button", '<button data-top="noon"')}</span>
     </div>
@@ -295,7 +301,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.scAct) return sc.action(b.dataset.scAct);
   if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
   if (b.dataset.top) {
-    if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess > 0 ? 0 : 1;
+    if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess === 0 ? null : 0;
     else if (b.dataset.top === "ktv") top5Cfg.ktv = !top5Cfg.ktv;
     else top5Cfg.mode = b.dataset.top;
     return renderResults();
@@ -309,7 +315,7 @@ document.addEventListener("click", (e) => {
     return renderResults();
   }
   if (b.dataset.cfg === "hostess") {
-    cfg.hostess = cfg.hostess > 0 ? 0 : 1;
+    cfg.hostess = cfg.hostess === 0 ? null : 0;
     return saveCfg();
   }
   if (locked()) return;

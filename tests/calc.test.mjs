@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   median, withFee, plan, roomFee, roomName, topCombos, dateRange, weekdayOf, availability, openDates, topSlots, rankPlans,
   FIRST_DATE, LAST_DATE, SLOTS, SIGNATURE_IDS, topPlans, pickTop, stayHours, slotWindow, upcoming, clock,
-  FOOD_FROM, NOON_LABEL, attendeesOn,
+  FOOD_FROM, NOON_LABEL, attendeesOn, hostessExtra,
 } from "../core.js";
 import { MENU } from "../menu-data.js";
 
@@ -62,7 +62,7 @@ test("2F, 3 people, 3h: totals by hand", () => {
   // items = 385+72+220 = 677 >= head 660 -> food credits the head fee -> spend 677
   // total = 3960 + 677 = 4637; per person = ceil(1545.67) = 1546
   const ppl = [P("a", { dishes: ["F-a", "F-b"] }), P("b", { dishes: ["F-a"] }), P("c", { dishes: ["2-c"] })];
-  const r = plan("2", ppl, menu, { hours: 3 });
+  const r = plan("2", ppl, menu, { hours: 3, hostess: 0 });
   assert.deepEqual([r.room, r.head, r.hostess, r.itemsSum, r.total, r.perPerson], [3960, 660, 0, 677, 4637, 1546]);
   assert.deepEqual(r.picked.map((m) => m.id), ["F-a", "2-c", "F-b"]);
   // table: 3960 + 660 + 677 - credit 660 = 4637
@@ -72,7 +72,7 @@ test("2F, 3 people, 3h: totals by hand", () => {
 test("2F: food below the head fee is free (head fee is the floor)", () => {
   // 3 people, only C(72): spend = max(660, 72) = 660 -> total 3960 + 660 = 4620 -> 1540 each
   const ppl = [P("a", { dishes: ["2-c"] }), P("b"), P("c")];
-  const r = plan("2", ppl, menu, { hours: 3 });
+  const r = plan("2", ppl, menu, { hours: 3, hostess: 0 });
   assert.equal(r.total, 4620);
   assert.equal(r.perPerson, 1540);
   assert.equal(r.credit, 72); // table: 3960 + 660 + 72 - 72 = 4620
@@ -127,7 +127,7 @@ test("slotWindow: starts with the slot, lasts the stay, never past the slot end"
 test("early bird (2F): 1h room, food half price, drinks full price", () => {
   // room 1200 -> 1320; head 200 -> 220; A 350/2=175 -> 193; C 65 -> 72
   // items 265 >= 220 -> spend 265; total 1320 + 265 = 1585
-  const r = plan("2", [P("a", { dishes: ["F-a", "2-c"] })], menu, { early: true, hours: 3 });
+  const r = plan("2", [P("a", { dishes: ["F-a", "2-c"] })], menu, { early: true, hours: 3, hostess: 0 });
   assert.deepEqual([r.hours, r.room, r.itemsSum, r.total, r.perPerson], [1, 1320, 265, 1585, 1585]);
   // 1F also gets half-price food (社群.txt) but keeps its room hours (the 1-hour rule is stated for 2F only)
   const f1 = plan("1", [P("a", { floor: "1", dishes: ["F-a"] })], menu, { early: true });
@@ -153,7 +153,7 @@ test("hostess: 2F 1800 per unit, 1F 260 per unit, both with fee", () => {
 
 test("over budget: nothing picked, flagged", () => {
   // 1 person, budget 1000: fixed cost 3960 + 220 = 4180 > 1000
-  const r = plan("2", [P("a", { budget: 1000, dishes: ["F-a"] })], menu, { hours: 3 });
+  const r = plan("2", [P("a", { budget: 1000, dishes: ["F-a"] })], menu, { hours: 3, hostess: 0 });
   assert.equal(r.overBudget, true);
   assert.deepEqual(r.picked, []);
   assert.deepEqual(r.skipped.map((m) => m.id), ["F-a"]);
@@ -207,7 +207,7 @@ test("top 3 dish combos fit the budget median, ranked by votes then price", () =
     P("b", { budget: 2000, dishes: ["F-x", "F-a", "F-b"] }),
     P("c", { budget: 3000, dishes: ["F-x"] }),
   ];
-  const r = plan("2", ppl, m, { hours: 3 });
+  const r = plan("2", ppl, m, { hours: 3, hostess: 0 });
   assert.equal(r.cap, 2000);
   // votes X=3, A=2, B=1; X+A+B=6 votes (sum 1925) is best; then X+A (5, 1705); then X+B (4, 1540)
   assert.deepEqual(r.combos.map((c) => c.items.map((i) => i.id)), [["F-x", "F-a", "F-b"], ["F-x", "F-a"], ["F-x", "F-b"]]);
@@ -215,7 +215,7 @@ test("top 3 dish combos fit the budget median, ranked by votes then price", () =
   assert.deepEqual(r.combos.map((c) => c.total), [3960 + 1925, 3960 + 1705, 3960 + 1540]);
   assert.deepEqual(r.picked.map((i) => i.id), ["F-x", "F-a", "F-b"]);
   // tighten the budget: median 1000 -> 3000 total -> nothing fits above the fixed cost
-  const tight = plan("2", ppl.map((p) => ({ ...p, budget: 1000 })), m, { hours: 3 });
+  const tight = plan("2", ppl.map((p) => ({ ...p, budget: 1000 })), m, { hours: 3, hostess: 0 });
   assert.equal(tight.overBudget, true);
   assert.deepEqual(tight.combos, []);
 });
@@ -250,7 +250,7 @@ test("votes for a drink on the other floor are ignored", () => {
 
 test("food is shared: the same dish is priced and counted on both floors; drinks stay per floor", () => {
   const ppl = [P("a", { floor: "any", dishes: ["F-b", "2-c", "1-d"] })];
-  const two = plan("2", ppl, menu, { hours: 1 });
+  const two = plan("2", ppl, menu, { hours: 1, hostess: 0 });
   const one = plan("1", ppl, menu, {});
   assert.deepEqual(two.picked.map((m) => m.id).sort(), ["2-c", "F-b"]);
   assert.deepEqual(one.picked.map((m) => m.id).sort(), ["1-d", "F-b"]);
@@ -584,7 +584,7 @@ test("noon entry: no head fee, food stays full price, shown by rankPlans and top
 
 test("official notice: food starts at 15:00; 1F open tables have no room fee unless the KTV room is picked", () => {
   const ppl = [{ nick: "a", budget: 2000, hours: 3, dishes: [] }];
-  assert.equal(plan("1", ppl, menu, { hours: 3 }).room, 0);
+  assert.equal(plan("1", ppl, menu, { hours: 3, hostess: 0 }).room, 0);
   assert.equal(plan("1", ppl, menu, { hours: 3, ktv: true }).room, 1980);
   assert.equal(plan("2", ppl, menu, { hours: 3, ktv: true }).ktv, false); // ktv only means something on 1F
   assert.equal(FOOD_FROM, 15);
@@ -608,4 +608,28 @@ test("plan: cfg.heads overrides the head count for room/head fees; absent or inv
   assert.equal(ten.n, 10);
   assert.equal(plan("2", ppl, MENU, { heads: 0 }).n, 1);
   assert.equal(plan("2", ppl, MENU, { heads: "x" }).n, 1);
+});
+
+// ---------- 2F default hostess (official: 2F KTV adds 1 hostess for 1 鐘 by default) ----------
+test("2F hostess: unset defaults to 1 鐘 (1800 x 1.1 = 1980); explicit 0 turns it off; 1F is unchanged", () => {
+  const ppl = [P("a")];
+  assert.equal(plan("2", ppl, menu, { hours: 3 }).hostess, 1980);
+  assert.equal(plan("2", ppl, menu, { hours: 3, hostess: 1 }).hostess, 1980);
+  assert.equal(plan("2", ppl, menu, { hours: 3, hostess: 0 }).hostess, 0);
+  assert.equal(plan("2", ppl, menu, { hours: 3, hostess: 2 }).hostess, 3960);
+  // 1F: mandatory 6 x 260 = 1560 x 1.1 = 1716 whether or not the default applies
+  assert.equal(plan("1", ppl, menu, { hours: 3 }).hostess, 1716);
+  assert.equal(hostessExtra("1", {}), 0);
+  assert.equal(hostessExtra("2", {}), 1);
+  assert.equal(hostessExtra("2", { hostess: null }), 1);
+  assert.equal(hostessExtra("2", { hostess: 0 }), 0);
+});
+
+test("topSlots: the date most people can attend ranks first, even if the other date has more hearts", () => {
+  const a = P("a", { prefDates: ["2027-01-10"] });
+  const b = P("b", { prefDates: ["2027-01-10"] });
+  const c = P("c", { prefDates: ["2027-01-11"], offDates: { "2027-01-10": ["noon"] } });
+  const dates = ["2027-01-10", "2027-01-11"];
+  const top = topSlots(availability([a, b, c], dates), [a, b, c], 5);
+  assert.equal(top[0].date, "2027-01-10");
 });
