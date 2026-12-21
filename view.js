@@ -5,8 +5,8 @@ import { rawLine, FLOOR_NAME, EARLY_LABEL, NOON_LABEL, FOOD_FROM } from "./core.
 export const modeLabel = (r) => (r.early ? EARLY_LABEL : r.noon ? NOON_LABEL : "原價");
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// Empty names and a bare "0" are leftovers of bad rows; never render them as people.
-export const validNick = (n) => { const t = String(n ?? "").trim(); return t !== "" && t !== "0"; };
+// Only blank names are leftovers of bad rows; "0" is a legitimate nickname and must be shown and counted.
+export const validNick = (n) => String(n ?? "").trim() !== "";
 // Results are re-rendered on every poll; keep each <details> as the user left it.
 export function setHtmlKeepOpen(el, html) {
   const was = [...el.querySelectorAll("details")].map((d) => d.open);
