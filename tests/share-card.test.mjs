@@ -48,3 +48,14 @@ test("brief menu caps dishes with a +N pill; full keeps every category", () => {
   const small = cardModel(slot, plan, { ...opts, showNicks: false });
   assert.equal(small.more, 0); assert.equal(small.groups.length, 2);
 });
+
+test("canvas palette fallback stays equal to the style.css variables it mirrors", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { PALETTE_FALLBACK, PALETTE_VARS } = await import("../share-card.js");
+  const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  for (const [key, name] of Object.entries(PALETTE_VARS)) {
+    const m = css.match(new RegExp(name + ":\\s*(#[0-9a-fA-F]{3,8})"));
+    assert.ok(m, name + " missing in style.css");
+    assert.equal(PALETTE_FALLBACK[key].toLowerCase(), m[1].toLowerCase(), key + " (" + name + ")");
+  }
+});
