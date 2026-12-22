@@ -1,7 +1,6 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
-import { calendarHtml, calendarDetail, esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
-import { createShare } from "./share-card.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, offSummary, commonDays, splitTwoGroups, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { esc, planName, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { mountScrollFab } from "./scroll-fab.js";
 import { createStore, CONFIG_NICK } from "./store.js";
 
@@ -27,8 +26,6 @@ let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
 let top5Scope = "all"; // Top 5 audience when the people are split: "all" | "A" | "B"
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
 let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0, dishes: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
-let slotsView = "list"; // UI-only: "list" (top 5) | "cal" (whole-period calendar)
-let calPick = ""; // UI-only: date picked in the calendar
 let viewMode = "late"; // UI-only (never saved): "late" | "early" | "noon" — which entry the floor cards show
 const modeOf = (p) => (p.early ? "early" : p.noon ? "noon" : "late");
 let timer = null;
@@ -141,8 +138,6 @@ const roster = () => {
   return mine ? [...others, { ...me, nick: mine }] : others;
 };
 
-const sc = createShare({ STATUS, FLOOR_NAME, EARLY_LABEL, NOON_LABEL });
-const share = sc.share;
 
 // Pre-submit reminder: unmarked days count as available, which people often read the other way round.
 function renderOffHint() {
@@ -223,9 +218,6 @@ function renderNow() {
   const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN, dishes: top5Cfg.dishes }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
   const scopeName = scopeGroup ? ` · ${["第一組", "第二組"][scopeIdx]}（${scopeGroup.heads} 人）` : "";
 
-  // One headcount basis for every "N 人不行" in this block: the same valid-nick list, anyone blocked in any slot that day.
-  const tally = {};
-  named.forEach((p) => new Set(p.prefDates || []).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
 
   // No slot works for everyone -> propose at most two groups that each share dates and hours (core.splitTwoGroups).
   const range = (r) => `${clock(r[0])}–${clock(r[1])}`;
@@ -247,7 +239,9 @@ function renderNow() {
     : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${organizerFixed() ? "" : orgPick}${extrasPick}${splitNotes}${split.groups.length
       ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：每人均攤最划算、兩組人數接近、愛心日期涵蓋多、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
       : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">${split.organizer ? "與主揪沒有任何共同時段、" : "所有時段都標了不行、"}無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
-  const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
+  const copyText = example || !slots5.length || !plans5.length ? ""
+    : `聚餐建議：${when(slots5[0])}\n${planName(plans5[0])}・${plans5[0].label || ""}・約每人 $${Math.round(plans5[0].perPerson)}（${total} 人）`;
+  const shareBox = copyText ? `<p><button type="button" class="chip" data-copy-text="${esc(copyText)}">複製建議文字</button> <span class="note-grey" id="copyMsg" role="status"></span></p>` : "";
   const html = `
     ${splitBox}
     <h3>參與者（${total}）</h3>
@@ -255,10 +249,7 @@ function renderNow() {
     <h3>樓層票數</h3>
     <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受${EARLY_LABEL} <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
     ${split && split.groups.length ? "" : `<h3>前五組日期與時段</h3>
-    <span class="seg cap" role="group" aria-label="顯示方式">${chip("前五組", slotsView === "list", 'data-slots-view="list"')}${chip("日曆（全期間）", slotsView === "cal", 'data-slots-view="cal"')}</span>
-    ${slotsView === "cal"
-    ? (named.length ? calendarHtml(dates, (d) => dayOffGroups(validNamed, d), calPick, undefined, { total, hearts: tally }) + calendarDetail(calPick, dayOffGroups(validNamed, calPick), who, undefined, total) : '<p class="empty">尚無資料</p>')
-    : top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}`}
+    ${top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}`}
     <details class="fold"><summary>最多人選的餐點／酒水</summary>
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div></details>
     <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
@@ -284,7 +275,6 @@ function renderNow() {
   if (html !== lastResultsHtml) {
     lastResultsHtml = html;
     setHtmlKeepOpen($("results"), html);
-    sc.paint();
   }
 
   const top = Math.max(1, ...Object.values(dishVotes));
@@ -362,19 +352,14 @@ const saveCfg = async () => {
 };
 
 // ---- events ----
-document.addEventListener("change", (e) => {
-  const k = e.target.dataset?.sc;
-  if (!k) return;
-  if (k === "nicks") share.nicks = e.target.checked;
-  else share[k] = +e.target.value;
-  sc.paint();
-});
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "submit") return;
-  if (b.dataset.scAct) return sc.action(b.dataset.scAct);
+  if (b.dataset.copyText) {
+    const msg = $("copyMsg");
+    return navigator.clipboard.writeText(b.dataset.copyText).then(() => { msg.textContent = "已複製"; }, () => { msg.textContent = "此瀏覽器無法複製，請手動選取文字。"; });
+  }
   if (b.dataset.menuAct) return menuAct(b);
-  if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
   if (b.dataset.scope) {
     top5Scope = b.dataset.scope;
     top5Cfg.heads = 0; // a typed head count belongs to one audience; the placeholder shows the new default
@@ -390,14 +375,6 @@ document.addEventListener("click", (e) => {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess === 0 ? null : 0;
     else if (b.dataset.top === "ktv") top5Cfg.ktv = !top5Cfg.ktv;
     else top5Cfg.mode = b.dataset.top;
-    return scheduleRender();
-  }
-  if (b.dataset.slotsView) {
-    slotsView = b.dataset.slotsView;
-    return scheduleRender();
-  }
-  if (b.dataset.cal) {
-    calPick = calPick === b.dataset.cal ? "" : b.dataset.cal;
     return scheduleRender();
   }
   if (b.dataset.viewKtv) {
