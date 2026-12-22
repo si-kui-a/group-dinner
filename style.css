@@ -39,6 +39,11 @@ section::after, .lace::after { content: ""; position: absolute; inset: 7px; bord
   border-radius: calc(var(--radius-card) - 7px); pointer-events: none; opacity: .7; }
 .hero { text-align: center; margin-top: 2.6rem; }
 .ribbon { position: absolute; top: -28px; left: 50%; transform: translateX(-50%); filter: drop-shadow(0 2px 3px rgba(91, 156, 230, .4)); }
+.ribbon { fill: none; stroke: var(--blue-deep); stroke-linejoin: round; }
+.ribbon .tail { fill: var(--blue-border); stroke-width: 1.5; }
+.ribbon .loop { fill: var(--blue-light); stroke-width: 2; }
+.ribbon .knot { fill: var(--bg-card); stroke-width: 2; }
+.ribbon .heart { fill: var(--blue-deep); stroke: none; }
 .badge { display: inline-block; margin: .6rem 0 0; padding: .1rem .9rem; border: var(--border); border-radius: var(--radius-pill);
   background: #fff; color: var(--blue-deep); font: 700 .75rem/1.7 var(--font-num); letter-spacing: .15em; }
 .summary { display: inline-block; max-width: 100%; background: rgba(217, 235, 255, .7); color: var(--blue-deep); border: var(--border);

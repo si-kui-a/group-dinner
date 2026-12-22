@@ -4,7 +4,17 @@
 export const W = 1080;
 export const FONT = '"Zen Maru Gothic", "M PLUS Rounded 1c", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
 export const FONT_NUM = 'Fredoka, Quicksand, "Zen Maru Gothic", "Noto Sans TC", system-ui, sans-serif';
-const C = { bg: "#f2f8ff", border: "#CFE3FF", text: "#435b78", muted: "#7a94b2", deep: "#5b9ce6", chip: "#f0f7ff", chipLine: "#c8e1ff", total: "#EEF6FF", pink: "#C25E83", pinkBg: "#fdeaf1", okBg: "#E6F8F1", ok: "#3f8f73", missBg: "#EAF3FF", miss: "#4A82C4" };
+// Canvas cannot use CSS variables, so drawCard reads them from :root at draw time; the fallback only covers
+// a missing variable (and is pinned to style.css by a test so the two cannot drift).
+const VARS = { bg: "--bg-page", card: "--bg-card", border: "--blue-border", text: "--text-main", muted: "--text-muted", deep: "--blue-deep", chip: "--bg-soft", chipLine: "--blue-border", total: "--bg-soft", rule: "--blue-light", pink: "--pink-ink", pinkBg: "--pink-soft", okBg: "--success-soft", ok: "--success", missBg: "--bg-soft", miss: "--blue-strong", gradFrom: "--blue-main", gradTo: "--blue-deep" };
+export const PALETTE_FALLBACK = { bg: "#f2f8ff", card: "#fff", border: "#b8daff", text: "#435b78", muted: "#7a94b2", deep: "#5b9ce6", chip: "#ebf4ff", chipLine: "#b8daff", total: "#ebf4ff", rule: "#d9ebff", pink: "#b0517f", pinkBg: "#ffebf2", okBg: "#e6f8f1", ok: "#3f8f73", missBg: "#ebf4ff", miss: "#3a78c8", gradFrom: "#8ec5ff", gradTo: "#5b9ce6" };
+export const PALETTE_VARS = VARS;
+const readPalette = () => {
+  if (typeof document === "undefined") return PALETTE_FALLBACK;
+  const cs = getComputedStyle(document.documentElement);
+  return Object.fromEntries(Object.entries(VARS).map(([k, v]) => [k, cs.getPropertyValue(v).trim() || PALETTE_FALLBACK[k]]));
+};
+let C = PALETTE_FALLBACK;
 
 // slot: { text, lostHeads, total, canNicks:[string], nicks:[string] (blocked), notEarly:[string] }  plan: a topPlans item
 // opts: { showNicks, menu: "brief"|"full", floorName, earlyLabel, noonLabel, statusText }
@@ -39,6 +49,7 @@ const font = (g, size, weight = 400, num = false) => { g.font = `${weight} ${siz
 
 // Draw in two passes (measure, then paint) so the height fits the dish list.
 export const drawCard = (canvas, m) => {
+  C = readPalette();
   const g = canvas.getContext("2d");
   const PAD = 56, IN = W - PAD * 2;
   const wrap = (text, size, weight, maxW) => {
@@ -79,9 +90,9 @@ export const drawCard = (canvas, m) => {
   add(52, (t) => {
     font(g, 28, 700);
     const w = g.measureText(m.head).width + 44;
-    const grd = g.createLinearGradient(PAD + 30, 0, PAD + 30 + w, 0); grd.addColorStop(0, "#8EC5FF"); grd.addColorStop(1, "#6FAEF5");
+    const grd = g.createLinearGradient(PAD + 30, 0, PAD + 30 + w, 0); grd.addColorStop(0, C.gradFrom); grd.addColorStop(1, C.gradTo);
     g.fillStyle = grd; rr(g, PAD + 30, t, w, 44, 22); g.fill();
-    g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(m.head, PAD + 52, t + 23);
+    g.fillStyle = C.card; g.textBaseline = "middle"; g.fillText(m.head, PAD + 52, t + 23);
     if (m.status) {
       font(g, 24, 600);
       const sw = g.measureText(m.status).width + 36;
@@ -92,7 +103,7 @@ export const drawCard = (canvas, m) => {
   wrap(m.label, 24, 400, inW).forEach((l) => add(34, text(l, 24, 400, C.muted)));
   add(10, () => {});
   for (const grp of m.groups) {
-    add(34, text(grp.cat, 24, 700, "#7a8aa0"));
+    add(34, text(grp.cat, 24, 700, C.muted));
     const { pos, h } = layoutChips(grp.names, PAD + 30, inW);
     add(h + 14, (t) => pos.forEach((c) => {
       g.fillStyle = C.chip; rr(g, c.x, t + c.y, c.w, 42, 21); g.fill();
@@ -114,7 +125,7 @@ export const drawCard = (canvas, m) => {
       font(g, 26, credit ? 700 : 400); g.fillStyle = credit ? C.pink : C.text; g.textBaseline = "middle";
       g.fillText(label, PAD + 30, t + 22);
       font(g, 28, 600, true); g.textAlign = "right"; g.fillText(String(n < 0 ? "−" + -n : n), W - PAD - 30, t + 22); g.textAlign = "left";
-      g.strokeStyle = "#dcebff"; g.lineWidth = 1.5; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(PAD + 30, t + 45); g.lineTo(W - PAD - 30, t + 45); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = C.rule; g.lineWidth = 1.5; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(PAD + 30, t + 45); g.lineTo(W - PAD - 30, t + 45); g.stroke(); g.setLineDash([]);
     });
   }
   add(84, (t) => {
@@ -130,7 +141,7 @@ export const drawCard = (canvas, m) => {
   const H = Math.ceil(y + PAD);
   canvas.width = W; canvas.height = H; // resizing resets the context state
   g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
-  g.fillStyle = "#fff"; rr(g, PAD, PAD - 20, IN, H - PAD * 2 + 40, 36); g.fill();
+  g.fillStyle = C.card; rr(g, PAD, PAD - 20, IN, H - PAD * 2 + 40, 36); g.fill();
   g.strokeStyle = C.border; g.lineWidth = 3; g.stroke();
   steps.forEach((s) => s(0));
   return { width: W, height: H };
