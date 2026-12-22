@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { calendarHtml, calendarDetail, esc, planName, STATUS, top5Card, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
@@ -213,7 +213,7 @@ function renderNow() {
   // Optional day: price the plans for the people who can actually come that day (UI-only, "" = everyone).
   const prefDays = [...new Set(named.flatMap((p) => p.prefDates || []))].filter((d) => dates.includes(d)).sort();
   const validNamed = named.filter((p) => validNick(p.nick));
-  const split = named.length && !days.length ? splitTwoGroups(validNamed, dates, { organizer: organizerNick(), extras: extraNicks, menu: MENU, cfg: { ...cfg } }) : null;
+  const split = named.length && !days.length ? splitTwoGroups(validNamed, dates, { organizer: organizerNick(), extras: extraNicks, menu: MENU, cfg: { ...cfg }, costFirst: true }) : null;
   // Top 5 audience: everyone, or one split group (its members only; the group's shared slots limit the time modes).
   const scopeIdx = top5Scope === "A" ? 0 : top5Scope === "B" ? 1 : -1;
   const scopeGroup = split && split.groups.length && scopeIdx >= 0 ? split.groups[scopeIdx] : null;
@@ -229,12 +229,11 @@ function renderNow() {
 
   // No slot works for everyone -> propose at most two groups that each share dates and hours (core.splitTwoGroups).
   const range = (r) => `${clock(r[0])}–${clock(r[1])}`;
-  const hoursOf = (day) => day.ranges.reduce((s, r) => s + r[1] - r[0], 0);
   const MODE_NAME = { noon: "13–18 進場", early: "20:00 前結束", late: "一般時段" };
   const groupCard = (g, i) => {
-    const days = [...g.days].sort((x, y) => y.hearts - x.hearts || hoursOf(y) - hoursOf(x) || x.date.localeCompare(y.date)).slice(0, 5);
+    const days = bestSplitDays(g, 2);
     const pl = g.plan ? `<p class="note-grey">建議 ${MODE_NAME[g.plan.mode]}・${esc(g.plan.label || "")}・約每人 $${Math.round(g.plan.perPerson)}</p>` : "";
-    return `<div class="split-group"><p><b>${["第一組","第二組"][i]}・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pl}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}${g.days.length > days.length ? `，列出前 ${days.length} 天（愛心優先、再比時段長短）` : ""}</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
+    return `<div class="split-group"><p><b>${["第一組","第二組"][i]}・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pl}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}，以下為最推薦 Top ${days.length}（愛心優先、再比時段長短，時段已套用建議方案）</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
   };
   const orgPick = `<label class="note-grey">主揪（兩組都到場）：<select id="orgPick"><option value="">不指定</option>${validNamed.map((p) => `<option value="${esc(p.nick)}"${split && split.organizer === p.nick ? " selected" : ""}>${esc(p.nick)}</option>`).join("")}</select></label>`;
   const splitNotes = !split ? "" : [
@@ -246,7 +245,7 @@ function renderNow() {
   const extrasPick = !split || !split.candidates.length ? "" : `<p class="note-grey">另外要兩組都到場的人（預設只有主揪；只算他有空的日期，點選可追加或取消）：</p><div class="chips">${split.candidates.map((n) => chip(n, sharedOthers.includes(n), `data-xtra="${esc(n)}"`)).join("")}</div>`;
   const splitBox = !split ? ""
     : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${organizerFixed() ? "" : orgPick}${extrasPick}${splitNotes}${split.groups.length
-      ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
+      ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：每人均攤最划算、兩組人數接近、愛心日期涵蓋多、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
       : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">${split.organizer ? "與主揪沒有任何共同時段、" : "所有時段都標了不行、"}無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
   const shareBox = sc.box({ slots5, plans5, example, when, heads, named, validNick, total });
   const html = `
@@ -255,11 +254,11 @@ function renderNow() {
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>
     <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受${EARLY_LABEL} <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
-    <h3>前五組日期與時段</h3>
+    ${split && split.groups.length ? "" : `<h3>前五組日期與時段</h3>
     <span class="seg cap" role="group" aria-label="顯示方式">${chip("前五組", slotsView === "list", 'data-slots-view="list"')}${chip("日曆（全期間）", slotsView === "cal", 'data-slots-view="cal"')}</span>
     ${slotsView === "cal"
     ? (named.length ? calendarHtml(dates, (d) => dayOffGroups(validNamed, d), calPick, undefined, { total, hearts: tally }) + calendarDetail(calPick, dayOffGroups(validNamed, calPick), who, undefined, total) : '<p class="empty">尚無資料</p>')
-    : top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}
+    : top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}`}
     <details class="fold"><summary>最多人選的餐點／酒水</summary>
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div></details>
     <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
