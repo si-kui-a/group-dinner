@@ -125,6 +125,10 @@ export const commonDays = (rows) =>
     .map((r) => ({ date: r.date, slots: r.slots.filter((s) => !s.blocked.length).map((s) => s.id) }))
     .filter((r) => r.slots.length);
 
+// Grouping (定義): when no slot is free for everyone, run two dinners instead of none, so the most people get a meal.
+// Step 1 (strict): two groups that each share a slot for ALL their members. Step 2 (relaxed, only if step 1 has no split):
+// two single slots; each person joins one they are free in (balanced when free in both); most heads reached wins, then even
+// groups, hearts, price, dish agreement. People free in neither slot land in `leftOut`.
 // Fallback for "nobody-blocked slot exists for everyone": split the people into two groups that each share at least one slot.
 // opts.organizer (nick, case-insensitive): the host is in BOTH groups, so every group slot must also be free for the host
 // and the host's heads count on both sides. opts.menu (+ opts.cfg): also price each group (cheapest-first plan whose mode
@@ -184,8 +188,8 @@ function splitTwoGroupsRaw(people, dates, opts = {}) {
   const first = (m) => { let i = 0; for (; !(m & 1n); m >>= 1n) i++; return i; };
   const dayBits = (m) => dates.reduce((r, _, di) => (((m >> BigInt(di * SLOTS.length)) & ((1n << BigInt(SLOTS.length)) - 1n)) ? r | (1n << BigInt(di)) : r), 0n);
   // Heads in the group (host included) with at least one heart on a day the group can actually meet.
-  const heartsOf = (s) => {
-    const days = dayBits(common[s]);
+  const heartsOf = (s, m = common[s]) => {
+    const days = dayBits(m);
     return shared.reduce((t, p) => t + (p.prefDates?.length && dayMaskOf(p) & days ? heads(p) : 0), 0) + pool.reduce((t, x, i) => t + (s & (1 << i) && x.pref & days ? x.heads : 0), 0);
   };
   const cands = [];
@@ -193,27 +197,49 @@ function splitTwoGroupsRaw(people, dates, opts = {}) {
     const b = full ^ a;
     if (!b || !common[a] || !common[b]) continue;
     const gap = Math.abs(headsOf(a) - headsOf(b));
-    cands.push({ a, b, even: -Math.max(0, gap - 1), hearts: heartsOf(a) + heartsOf(b), slots: ones(common[a]) + ones(common[b]), early: -Math.min(first(common[a]), first(common[b])) });
+    cands.push({ a, b, ma: common[a], mb: common[b], cover: 0, even: -Math.max(0, gap - 1), hearts: heartsOf(a) + heartsOf(b), slots: ones(common[a]) + ones(common[b]), early: -Math.min(first(common[a]), first(common[b])) });
   }
-  if (!cands.length) return { groups: [], leftOut, ...base };
+  // Relaxed mode (no split where every member of a group shares a slot): pick two single meeting slots, each member goes to
+  // a slot they are free in (balanced when free in both), and the most heads reachable wins. Members free in neither land in leftOut.
+  let relaxed = false;
+  if (!cands.length) {
+    const cells = [];
+    for (let k = 0; k < dates.length * SLOTS.length; k++) if (orgMask & (1n << BigInt(k))) cells.push(1n << BigInt(k));
+    for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) {
+      let a = 0, b = 0, out = [];
+      const flex = [];
+      pool.forEach((x, k) => {
+        const f1 = x.mask & cells[i], f2 = x.mask & cells[j];
+        if (f1 && f2) flex.push(k); else if (f1) a |= 1 << k; else if (f2) b |= 1 << k; else out.push(x.nick);
+      });
+      flex.sort((p, q) => pool[q].heads - pool[p].heads);
+      flex.forEach((k) => { if (headsOf(a) <= headsOf(b)) a |= 1 << k; else b |= 1 << k; });
+      if (!a || !b) continue;
+      const gap = Math.abs(headsOf(a) - headsOf(b));
+      const cover = headsOf(a) + headsOf(b) - 2 * orgHeads;
+      cands.push({ a, b, ma: cells[i], mb: cells[j], out, cover, even: -Math.max(0, gap - 1), hearts: heartsOf(a, cells[i]) + heartsOf(b, cells[j]), slots: 2, early: -i });
+    }
+    if (!cands.length) return { groups: [], leftOut, ...base };
+    relaxed = true;
+  }
   const members = (s) => [...shared, ...pool.filter((_, i) => s & (1 << i)).map((x) => x.p)];
   // Cheapest-fitting plan for a group: only modes its shared slots allow (13–18 entry = noon, any slot before 20:00 = early bird).
-  const priceOf = (s) => {
+  const priceOf = (s, m) => {
     if (!opts.menu) return null;
     const ids = new Set();
-    for (let di = 0; di < dates.length; di++) SLOTS.forEach((sl, si) => { if (common[s] & bit(di, si)) ids.add(sl.id); });
+    for (let di = 0; di < dates.length; di++) SLOTS.forEach((sl, si) => { if (m & bit(di, si)) ids.add(sl.id); });
     const ok = (r) => (r.noon ? ids.has("noon") : r.early ? ids.has("noon") || ids.has("early") : true);
     const r = topPlans(members(s), opts.menu, opts.cfg || {}, 99).filter(ok).sort((x, y) => y.score - x.score)[0];
     return r ? { mode: r.noon ? "noon" : r.early ? "early" : "late", floor: r.floor, perPerson: r.perPerson, agree: r.agree, label: r.label } : null;
   };
   // opts.costFirst: the cheaper per-head share outranks even heads and hearts ("most worthwhile first").
-  const rank = (c) => (opts.costFirst ? [c.cost ?? 0, c.even, c.hearts, c.agree ?? 0, c.slots, c.early] : [c.even, c.hearts, c.cost ?? 0, c.agree ?? 0, c.slots, c.early]);
+  const rank = (c) => (opts.costFirst ? [c.cover, c.cost ?? 0, c.even, c.hearts, c.agree ?? 0, c.slots, c.early] : [c.cover, c.even, c.hearts, c.cost ?? 0, c.agree ?? 0, c.slots, c.early]);
   cands.sort((x, y) => cmp(rank(y), rank(x)));
   let best = cands[0];
   if (opts.menu) {
     const top = cands.slice(0, SPLIT_PRICED);
     top.forEach((c) => {
-      c.pa = priceOf(c.a); c.pb = priceOf(c.b);
+      c.pa = priceOf(c.a, c.ma); c.pb = priceOf(c.b, c.mb);
       const per = Math.max(c.pa?.perPerson ?? 0, c.pb?.perPerson ?? 0);
       c.cost = -Math.ceil(per / SHARE_TIER);
       c.agree = Math.round(10 * Math.min(c.pa?.agree ?? 0, c.pb?.agree ?? 0));
@@ -221,8 +247,7 @@ function splitTwoGroupsRaw(people, dates, opts = {}) {
     top.sort((x, y) => cmp(rank(y), rank(x)));
     best = top[0];
   }
-  const describe = (s, plan) => {
-    const m = common[s];
+  const describe = (s, plan, m) => {
     const mine = members(s);
     const days = [];
     dates.forEach((d, di) => {
@@ -236,9 +261,9 @@ function splitTwoGroupsRaw(people, dates, opts = {}) {
       if (ranges.length) days.push({ date: d, ranges, hearts: mine.reduce((t, p) => t + (p.prefDates?.includes(d) ? heads(p) : 0), 0) });
     });
     const slots = SLOTS.filter((sl, si) => dates.some((_, di) => m & bit(di, si))).map((sl) => sl.id); // slot ids the group can meet in (Top 5 mode filter)
-    return { nicks: mine.map((p) => p.nick), heads: headsOf(s), hearts: heartsOf(s), plan: plan ?? null, slots, days };
+    return { nicks: mine.map((p) => p.nick), heads: headsOf(s), hearts: heartsOf(s, m), plan: plan ?? null, slots, days };
   };
-  return { groups: [describe(best.a, best.pa), describe(best.b, best.pb)], leftOut, ...base };
+  return { groups: [describe(best.a, best.pa, best.ma), describe(best.b, best.pb, best.mb)], leftOut: relaxed ? leftOut.concat(best.out) : leftOut, relaxed, ...base };
 }
 // Best `n` meeting days of a split group: ranges are clipped to the window its cheapest plan needs
 // (noon entry 13–18, early bird before FINISH_BY); then hearts, longer window, earlier date decide.

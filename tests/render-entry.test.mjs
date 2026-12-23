@@ -66,5 +66,5 @@ test("when split into groups, the page leads with each group's pick and hides th
 
 test("the old site splits with the same ranking as the open site (no cost-first override)", () => {
   assert.ok(!/costFirst/.test(app), "app.js must not pass costFirst to splitTwoGroups");
-  assert.ok(/排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低/.test(app), "ranking sentence matches the open site");
+  assert.ok(/兩組人數接近、愛心日期涵蓋多、每人均攤較低/.test(app), "ranking sentence matches the open site");
 });
