@@ -279,18 +279,6 @@ function splitTwoGroupsRaw(people, dates, opts = {}) {
   };
   return { groups: [describe(best.a, best.pa, best.ma), describe(best.b, best.pb, best.mb)], leftOut: relaxed ? leftOut.concat(best.out) : leftOut, relaxed, ...base };
 }
-// Best `n` meeting days of a split group: ranges are clipped to the window its cheapest plan needs
-// (noon entry 13–18, early bird before FINISH_BY); then hearts, longer window, earlier date decide.
-export function bestSplitDays(group, n = 2) {
-  const mode = group.plan?.mode;
-  const [lo, hi] = mode === "noon" ? [13, 18] : mode === "early" ? [0, FINISH_BY] : [0, 99];
-  const hours = (d) => d.ranges.reduce((t, r) => t + r[1] - r[0], 0);
-  return group.days
-    .map((d) => ({ ...d, ranges: d.ranges.map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => b > a) }))
-    .filter((d) => d.ranges.length)
-    .sort((x, y) => y.hearts - x.hearts || hours(y) - hours(x) || x.date.localeCompare(y.date))
-    .slice(0, n);
-}
 const cmp = (x, y) => { for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 
 // Top date+slot combos, weighted so attendance always comes first: score = attendees * (total + 1) + hearts.

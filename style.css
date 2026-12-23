@@ -271,13 +271,11 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 /* ---- result area: collapsed runner-up combos, two-line slot cards, wrapping floor tags ---- */
 .combos { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: 10px; }
 .combo { padding: 10px 12px; border: var(--border); border-radius: 16px; background: #fff; }
-.combo-head, .slot-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.combo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .combo-head .hv { display: inline-flex; gap: 4px; padding: 0 10px; border-radius:var(--radius-pill); background: var(--bg-page); color: var(--blue-deep); font-weight: 700; font-variant-numeric: tabular-nums; }
 .combo-sum { margin-left: auto; font-variant-numeric: tabular-nums; }
 .combo-sum b { color: var(--blue-deep); }
 .combo .dish-fold > summary { cursor: pointer; }
-.slots { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: 8px; }
-.slot { padding: 8px 12px; border: var(--border); border-radius: 14px; background: #fff; }
 .slot-sub { margin-top: 2px; font-size: .85rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .st-all { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-border); }
 .st-miss { background: var(--bg-soft); color: var(--blue-strong); border: var(--border-thin); }
