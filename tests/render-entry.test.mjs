@@ -63,3 +63,8 @@ test("when split into groups, the page leads with each group's pick and hides th
   const g = [...app.matchAll(/\$\{grouped \?/g)].length;
   assert.ok(g >= 2, `global 前五組日期與時段 and 方案 must both be gated by grouped (found ${g})`);
 });
+
+test("the old site splits with the same ranking as the open site (no cost-first override)", () => {
+  assert.ok(!/costFirst/.test(app), "app.js must not pass costFirst to splitTwoGroups");
+  assert.ok(/排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低/.test(app), "ranking sentence matches the open site");
+});
