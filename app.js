@@ -240,8 +240,8 @@ function renderNow() {
   const extrasPick = !split || !split.candidates.length ? "" : `<p class="note-grey">另外要兩組都到場的人（預設只有主揪；只算他有空的日期，點選可追加或取消）：</p><div class="chips">${split.candidates.map((n) => chip(n, sharedOthers.includes(n), `data-xtra="${esc(n)}"`)).join("")}</div>`;
   const splitBox = !split ? ""
     : `<section class="split-box"><h3>沒有全員都可以的日期，建議分兩組</h3>${organizerFixed() ? "" : orgPick}${extrasPick}${splitNotes}${split.groups.length
-      ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；排序依序為：兩組人數接近、愛心日期涵蓋多、每人均攤較低、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
-      : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">${split.organizer ? "與主揪沒有任何共同時段、" : "所有時段都標了不行、"}無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
+      ? `<p class="note-grey">已自動分成兩組${split.organizer ? "，主揪兩組都在" : ""}；${split.relaxed ? "沒有任何一組全員同時有空，所以各組只挑一個最多人能到的時段，" : ""}排序依序為：${split.relaxed ? "能到的人數最多、" : ""}兩組人數接近、愛心日期涵蓋多、每人均攤較低、想吃的菜色合意度高、共同時段多、日期早。</p>${split.groups.map(groupCard).join("")}`
+      : '<p class="note-grey">就算分成兩組，也找不到各自共同可行的時段，請再放寬「不行」的標記。</p>'}${split.leftOut.length ? `<p class="note-grey">${split.relaxed ? "兩組時段都不行、" : split.organizer ? "與主揪沒有任何共同時段、" : "所有時段都標了不行、"}無法排進任何一組：${split.leftOut.map(who).join("、")}</p>` : ""}</section>`;
   const copyText = example || !slots5.length || !plans5.length ? ""
     : `聚餐建議：${when(slots5[0])}\n${planName(plans5[0])}・${plans5[0].label || ""}・約每人 $${Math.round(plans5[0].perPerson)}（${total} 人）`;
   const shareBox = copyText ? `<p><button type="button" class="chip" data-copy-text="${esc(copyText)}">複製建議文字</button> <span class="note-grey" id="copyMsg" role="status"></span></p>` : "";

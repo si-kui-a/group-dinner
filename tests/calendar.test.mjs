@@ -76,7 +76,9 @@ test("splitTwoGroups counts extra heads and refuses 3+ cliques", () => {
   const r = splitTwoGroups([only("甲", "noon"), normalizePerson({ nick: "乙", extra: 2, offDates: { [D]: ["early", "eve"] } }), only("丙", "eve"), only("丁", "eve")], [D]);
   assert.equal(r.groups.reduce((s, g) => s + g.heads, 0), 6);
   const three = splitTwoGroups([only("甲", "noon"), only("乙", "early"), only("丙", "eve")], [D]);
-  assert.deepEqual(three.groups, []); // nobody shares a slot, so no split exists
+  assert.equal(three.relaxed, true); // nobody shares a slot: two single slots reach the most people instead
+  assert.equal(three.groups.length, 2);
+  assert.equal(three.leftOut.length, 1);
 });
 
 test("splitTwoGroups prices each group when a menu is given", async () => {
@@ -135,4 +137,19 @@ test("each split group lists its own Top 5 plans, limited to its members and sha
     if (!g.slots.includes("noon") && !g.slots.includes("early")) assert.ok(top.every((p) => !p.early && !p.noon));
   }
   assert.deepEqual(groupTopPlans({ nicks: ["沒這個人"], slots: [] }, people, MENU), []);
+});
+
+test("splitTwoGroups falls back to two best single slots when no group shares a slot for all members", () => {
+  const some = (nick, free) => normalizePerson({ nick, offDates: { [D]: ALL.filter((s) => !free.includes(s)) } });
+  const r = splitTwoGroups([some("甲", ["noon"]), some("乙", ["early"]), some("丙", ["eve"]), some("丁", ["noon", "early"])], [D]);
+  assert.equal(r.relaxed, true);
+  assert.equal(r.groups.length, 2);
+  assert.equal(r.groups.reduce((t, g) => t + g.heads, 0), 3);
+  assert.equal(r.leftOut.length, 1);
+  r.groups.forEach((g) => assert.equal(g.days.length, 1));
+  assert.notEqual(r.groups[0].days[0].ranges[0][0], r.groups[1].days[0].ranges[0][0]);
+});
+
+test("splitTwoGroups strict split is not marked relaxed", () => {
+  assert.equal(splitTwoGroups([only("甲", "noon"), only("乙", "noon"), only("丙", "eve"), only("丁", "eve")], [D]).relaxed, false);
 });
