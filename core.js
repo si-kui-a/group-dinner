@@ -586,3 +586,13 @@ function memo(fn) {
 export const splitTwoGroups = memo(splitTwoGroupsRaw);
 export const topPlans = memo(topPlansRaw);
 export const plan = memo(planRaw);
+
+// Top plans for one split group: only its own members, and only time modes its shared slots allow
+// (13–18 entry = noon, any slot before 20:00 = early bird; same rule as the split's cheapest-plan pick).
+export function groupTopPlans(group, people, menu, cfg = {}, limit = 5) {
+  const mine = people.filter((p) => group.nicks.includes(p.nick));
+  if (!mine.length) return [];
+  const has = (id) => group.slots.includes(id);
+  const ok = (r) => (r.noon ? has("noon") : r.early ? has("noon") || has("early") : true);
+  return pickTop(topPlans(mine, menu, cfg, 99).filter(ok), limit);
+}

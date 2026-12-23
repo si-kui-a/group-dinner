@@ -120,3 +120,19 @@ test("bestSplitDays clips ranges to the cheapest plan's window and keeps hearts 
   assert.deepEqual(early.map((d) => d.date), ["2027-01-07", "2027-01-05"]); // 01-06 has nothing before 20:00
   assert.equal(bestSplitDays({ days }, 5).length, 3);
 });
+
+test("each split group lists its own Top 5 plans, limited to its members and shared slots", async () => {
+  const { groupTopPlans } = await import("../core.js");
+  const { MENU } = await import("../menu-data.js");
+  const mk = (nick, free, dishes) => normalizePerson({ nick, budget: 1500, hours: 3, floor: "2", dishes, offDates: { [D]: ALL.filter((s) => s !== free) } });
+  const people = [mk("甲", "eve", [MENU[0].id]), mk("乙", "eve", [MENU[1].id]), mk("丙", "noon", [MENU[2].id]), mk("丁", "noon", [MENU[3].id])];
+  const r = splitTwoGroups(people, [D], { menu: MENU, cfg: {} });
+  assert.equal(r.groups.length, 2);
+  for (const g of r.groups) {
+    const top = groupTopPlans(g, people, MENU, {}, 5);
+    assert.ok(top.length > 0 && top.length <= 5);
+    assert.ok(top.every((p) => p.n === g.heads), "plans are sized to the group, not everyone");
+    if (!g.slots.includes("noon") && !g.slots.includes("early")) assert.ok(top.every((p) => !p.early && !p.noon));
+  }
+  assert.deepEqual(groupTopPlans({ nicks: ["沒這個人"], slots: [] }, people, MENU), []);
+});

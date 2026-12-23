@@ -10,6 +10,7 @@
   --font: "Zen Maru Gothic", "M PLUS Rounded 1c", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-num: Fredoka, Quicksand, "Zen Maru Gothic", "Noto Sans TC", system-ui, sans-serif;
   --blue-strong: #3a78c8; --text-sub: #738fad; --pink-ink: #b0517f;
+  --tint: #eef6ff; --tint-faint: #f6faff; --tint-line: #cfe3ff; --ink-blue: #4e6e94; --blue-bright: #6faef5;
   --danger: #d00000; --success: #3f8f73; --success-soft: #e6f8f1; --success-border: #bfe9d8;
 }
 * { box-sizing: border-box; }
@@ -323,6 +324,9 @@ input[type=password], input[type=date], input[type=datetime-local] { font: inher
 .split-group { margin: 10px 0 0; }
 .split-group p { margin: 2px 0; }
 .split-group .split-days { margin: 4px 0 0; }
+.split-top5 { margin: 4px 0 6px; padding-left: 1.4rem; font-size: .92rem; }
+.split-top5 li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.split-top5 .st { margin-left: .4rem; }
 .fold > summary { cursor: pointer; font-weight: 600; margin: 12px 0 6px; }
 /* PR3 layout: safe area, sticky jump bar, folded runner-up combos, zero-fee rows */
 body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
@@ -336,7 +340,7 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 @media (min-width: 601px) { .menu-tools, #floorPick { flex-wrap: wrap; overflow-x: visible; } }
 @media (max-width: 600px) { .top-card tr.zero { display: none; } }
 
-/* Top 5 / calendar capsule toggle and whole-period calendar */
+/* Top 5 capsule toggle */
 .seg.cap { display: inline-flex; gap: 0; padding: 3px; border-radius: var(--radius-pill); background: var(--bg-soft); border: var(--border-thin); margin: .2rem 0 .4rem; }
 .seg.cap .chip { border: 0; box-shadow: none; background: transparent; }
 .seg.cap .chip[aria-pressed=true] { background: #fff; color: var(--blue-deep); box-shadow: 0 1px 4px rgba(91, 156, 230, .25); }
@@ -345,7 +349,6 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .seg.cap { flex-wrap: nowrap; max-width: 100%; }
 .seg.cap .chip { min-height: 34px; height: 34px; padding: 0 14px; white-space: nowrap; display: inline-flex; align-items: center; }
 .seg.cap .chip[aria-pressed=true] { background: linear-gradient(135deg, #fff, var(--blue-light)); }
-/* calendar cells: three soft tiers by how many are out */
 
 /* Plan filter row: the 5 toggles share one height; wrap on desktop, swipe row on phones. */
 .chips.plan-filter { flex-wrap: wrap; gap: 8px; }
@@ -396,3 +399,29 @@ section, .card, .card-body, .grid, .chips, .total, .card-head, .dish-row, .top-c
 .card-head { min-width: 0; gap: .3rem .7rem; }
 .total { justify-content: space-between; gap: 6px 12px; }
 .top-card .total { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* Top 5 controls: scope capsule selected state, number inputs, side-by-side layout */
+.seg.cap { background: var(--tint); }
+.seg.cap > .chip { color: var(--ink-blue); white-space: nowrap; }
+.seg.cap > .chip[aria-pressed="true"], .seg.cap > .chip.is-active, .seg.cap > .chip.active {
+  background: linear-gradient(135deg, var(--blue-main) 0%, var(--blue-bright) 100%); color: #fff; border: 0; box-shadow: 0 4px 12px rgba(111, 174, 245, .24);
+}
+/* Light control card: two-column grid, stacks on narrow screens. */
+.top5-ctl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; min-width: 0; max-width: 100%; box-sizing: border-box; margin: .4rem 0; padding: 12px 14px; background: var(--tint-faint); border: 1px solid var(--tint-line); border-radius: 12px; }
+@media (max-width: 639px) { .top5-ctl { grid-template-columns: minmax(0, 1fr); } }
+.top5-ctl .num-field { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; max-width: 100%; }
+.top5-ctl .nf-label { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.top5-ctl .nf-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.top5-ctl .num-field small { font-size: 12px; font-weight: 400; color: var(--text-sub); line-height: 1.3; }
+.day-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: .4rem 0; }
+.day-chip { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-blue); background: var(--tint); border: 1px solid var(--tint-line); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.info-tip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1px solid var(--text-sub); border-radius: 50%; font-size: 11px; font-style: italic; color: var(--text-sub); cursor: help; }
+.top5-ctl input[type=number] {
+  min-width: 84px; width: 84px; height: 36px; padding: 0 12px; border-radius: 10px; text-align: center; font-variant-numeric: tabular-nums; box-sizing: border-box;
+  appearance: textfield; -moz-appearance: textfield;
+}
+.top5-ctl input[type=number]::-webkit-inner-spin-button, .top5-ctl input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.top5-ctl input[type=number]:focus, .top5-ctl input[type=number]:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(111, 174, 245, .22); }
+
+/* Top 5 head count: custom-override badge. Condition pills toggle (stackable); mode pills are the exclusive .seg */
+.badge-custom { font-style: normal; font-size: 12px; color: var(--ink-blue); background: var(--tint); border: 1px solid var(--tint-line); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
