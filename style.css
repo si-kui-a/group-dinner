@@ -425,3 +425,5 @@ section, .card, .card-body, .grid, .chips, .total, .card-head, .dish-row, .top-c
 
 /* Top 5 head count: custom-override badge. Condition pills toggle (stackable); mode pills are the exclusive .seg */
 .badge-custom { font-style: normal; font-size: 12px; color: var(--ink-blue); background: var(--tint); border: 1px solid var(--tint-line); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.split-pick { margin: 2px 0 6px; font-weight: 400; }
+.split-pick b { font-weight: 700; }

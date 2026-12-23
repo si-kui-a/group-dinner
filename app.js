@@ -209,6 +209,7 @@ function renderNow() {
   const prefDays = [...new Set(named.flatMap((p) => p.prefDates || []))].filter((d) => dates.includes(d)).sort();
   const validNamed = named.filter((p) => validNick(p.nick));
   const split = named.length && !days.length ? splitTwoGroups(validNamed, dates, { organizer: organizerNick(), extras: extraNicks, menu: MENU, cfg: { ...cfg }, costFirst: true }) : null;
+  const grouped = !!(split && split.groups.length);
   // Top 5 audience: everyone, or one split group (its members only; the group's shared slots limit the time modes).
   const scopeIdx = top5Scope === "A" ? 0 : top5Scope === "B" ? 1 : -1;
   const scopeGroup = split && split.groups.length && scopeIdx >= 0 ? split.groups[scopeIdx] : null;
@@ -226,7 +227,8 @@ function renderNow() {
     const days = bestSplitDays(g, 2);
     const pl = g.plan ? `<p class="note-grey">建議 ${MODE_NAME[g.plan.mode]}・${esc(g.plan.label || "")}・約每人 $${Math.round(g.plan.perPerson)}</p>` : "";
     const top = g.plan ? `<p class="note-grey">${["第一組","第二組"][i]}專屬 Top 5 菜單方案（只算本組成員的點菜與預算）：</p>${splitTop5(groupTopPlans(g, planPeople, MENU, { ...cfg }, 5))}` : "";
-    return `<div class="split-group"><p><b>${["第一組","第二組"][i]}・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pl}${top}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}，以下為最推薦 Top ${days.length}（愛心優先、再比時段長短，時段已套用建議方案）</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
+    const pick = days[0] ? `<p class="split-pick"><b>${dayLabel(days[0].date)} ${days[0].ranges.map(range).join("、")}</b>（本組建議日期與時段）</p>` : "";
+    return `<div class="split-group"><p><b>${["第一組","第二組"][i]}・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pick}${pl}${top}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}，以下為最推薦 Top ${days.length}（愛心優先、再比時段長短，時段已套用建議方案）</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
   };
   const orgPick = `<label class="note-grey">主揪（兩組都到場）：<select id="orgPick"><option value="">不指定</option>${validNamed.map((p) => `<option value="${esc(p.nick)}"${split && split.organizer === p.nick ? " selected" : ""}>${esc(p.nick)}</option>`).join("")}</select></label>`;
   const splitNotes = !split ? "" : [
@@ -249,17 +251,17 @@ function renderNow() {
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>
     <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受${EARLY_LABEL} <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
-    ${split && split.groups.length ? "" : `<h3>前五組日期與時段</h3>
+    ${grouped ? '<p class="note-grey">已分兩組：日期、時段與方案請看上方各組，下方不再列全員合算的結果。</p>' : `<h3>前五組日期與時段</h3>
     ${top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}`}
     <details class="fold"><summary>最多人選的餐點／酒水</summary>
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div></details>
-    <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
+    ${grouped ? "" : `    <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
     ${recommend}
     <div class="chips plan-filter">
       ${modeChips({ hostess: cfg.hostess !== 0, ktv: ktv1, mode: viewMode }, { hostess: 'data-cfg="hostess"', ktv: 'data-view-ktv="1"', mode: (m) => `data-view="${m}"` })}
     </div>
     ${viewMode === "late" ? "" : `<p class="note-grey">${viewMode === "early" ? "只列 20:00 前開始的時段，半價限餐點、須 20:00 前吃完。" : `餐點不半價（官方未說明），${FOOD_FROM}:00 後才供餐。`}</p>`}
-    ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}
+    ${floorCards.length ? floorCards.map((x) => planCardOf(x)).join("") : '<p class="empty">尚無人填寫</p>'}`}
         <h3>符合預算中位數區間 Top 5${example ? "（範例試算：1 人・預算 1500）" : ""}${scopeName}</h3>
     ${split && split.groups.length ? `<span class="seg cap" role="group" aria-label="Top 5 對象">${chip(`全員（${total} 人）`, !scopeGroup, 'data-scope="all"')}${chip(`第一組（${split.groups[0].heads} 人）`, scopeIdx === 0, 'data-scope="A"')}${chip(`第二組（${split.groups[1].heads} 人）`, scopeIdx === 1, 'data-scope="B"')}</span>` : ""}
     <div class="chips plan-filter">

@@ -56,3 +56,10 @@ test("app.js parses as an ES module", async () => {
   const r = spawnSync(process.execPath, ["--check", f], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
 });
+
+test("when split into groups, the page leads with each group's pick and hides the all-people sections", () => {
+  assert.ok(/const grouped = !!\(split && split\.groups\.length\)/.test(app), "grouped flag");
+  assert.ok(/class="split-pick"/.test(app), "each group card shows its own date and time");
+  const g = [...app.matchAll(/\$\{grouped \?/g)].length;
+  assert.ok(g >= 2, `global 前五組日期與時段 and 方案 must both be gated by grouped (found ${g})`);
+});
