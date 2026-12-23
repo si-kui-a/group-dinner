@@ -1,6 +1,6 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, withoutAlcohol, median, dateRange, availability, attendeesOn, offSummary, commonDays, splitTwoGroups, groupTopPlans, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
-import { esc, planName, STATUS, top5Card, splitTop5, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, withoutAlcohol, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, groupTopPlans, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { calendarHtml, calendarDetail, esc, planName, STATUS, top5Card, splitTop5, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
 import { createStore, CONFIG_NICK } from "./store.js";
@@ -27,6 +27,7 @@ const organizerFixed = () => true;
 let extraNicks = (() => { try { return JSON.parse(localStorage.getItem(`gd:orgx:${room}`) || "[]").filter((x) => typeof x === "string"); } catch { return []; } })();
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
 let top5Scope = "all"; // Top 5 audience when the people are split: "all" | "A" | "B"
+let calPick = ""; // UI-only: date picked in the Top 5 calendar
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
 const MENU_DRY = withoutAlcohol(MENU); // built once so the plan cache keeps keying on the same array
 let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0, dishes: 0, wine: true }; // wine=false drops alcohol from the Top 5 menu; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
@@ -188,16 +189,11 @@ function renderNow() {
   const who = (nick) => esc(nick) + (heads(byNick.get(nick) || {}) > 1 ? `＋${heads(byNick.get(nick)) - 1}` : "");
   const lateNote = (x) => (x.notEarly.length ? `・<span class="tag">無法在 20:00 前完食 ${x.notEarly.reduce((t, n) => t + heads(byNick.get(n)), 0)} 人</span>：${x.notEarly.filter(validNick).map(who).join("、")}` : "");
   const recommend = slots5.length ? `<p class="recommend">推薦：<b>${when(slots5[0])}</b>（可待時長中位數 ${stay} 小時）；${slots5[0].blocked.length ? `<span class="st st-miss">${slots5[0].lostHeads} 人不行</span> ${slots5[0].blocked.filter(validNick).map(who).join("、")}` : "全員可"}${lateNote(slots5[0])}</p>` : "";
-  // Two-line slot card: date + status pill, then the "who can't" / "not there by 20:00" notes.
-  const top5 = named.length
-    ? slots5.map((x, i) => {
-      const subs = [];
-      if (x.blocked.length) subs.push(`不行：${x.blocked.filter(validNick).map(who).join("、")}`);
-      if (x.notEarly.length) subs.push(`20:00 前未到：${x.notEarly.filter(validNick).map(who).join("、")}`);
-      const pill = x.blocked.length ? `<span class="st st-miss">${x.lostHeads} 人不行</span>` : '<span class="st st-all">全員可</span>';
-      return `<li class="slot"><div class="slot-main"><span>${i + 1}. ${when(x)}${x.hearts ? `・♡ ${x.hearts}` : ""}</span>${pill}</div>${subs.length ? `<div class="slot-sub">${subs.join("　")}</div>` : ""}</li>`;
-    }).join("")
-    : "";
+  // Top 5 dates are shown only on the whole-period calendar: hearts per date, and the rank (1..5) of each top slot's date.
+  const tally = {};
+  named.forEach((p) => [...new Set(p.prefDates || [])].filter((d) => dates.includes(d)).forEach((d) => (tally[d] = (tally[d] || 0) + heads(p))));
+  const rank = {};
+  slots5.forEach((x, i) => { if (!rank[x.date]) rank[x.date] = i + 1; });
   const floorCards = ["2", "1"]
     .map((f) => ({ r: plan(f, named, MENU, { ...cfg, ktv: ktv1, early: viewMode === "early", noon: viewMode === "noon" }), l: plan(f, named, MENU, { ...cfg, ktv: ktv1, early: false }) }))
     .filter((x) => x.r)
@@ -253,8 +249,8 @@ function renderNow() {
     <div class="chips">${named.length ? named.filter((p) => validNick(p.nick)).map((p) => `<span class="tag who">${esc(p.nick)}${heads(p) > 1 ? ` ＋${heads(p) - 1}` : ""}</span>`).join("") : '<span class="empty">尚無資料</span>'}</div>
     <h3>樓層票數</h3>
     <div class="chips"><span class="tag">1F 舞廳 <b>${votes[1]}</b></span><span class="tag">2F KTV <b>${votes[2]}</b></span><span class="tag">都可以 <b>${votes.any}</b></span><span class="tag">接受${EARLY_LABEL} <b>${earlyN}／${total}</b></span><span class="tag">請代問角色扮演 <b>${askN}</b></span></div>
-    ${grouped ? '<p class="note-grey">已分兩組：日期、時段與方案請看上方各組，下方不再列全員合算的結果。</p>' : `<h3>前五組日期與時段</h3>
-    ${top5 ? `<ul class="slots">${top5}</ul>` : '<p class="empty">尚無資料</p>'}`}
+    ${grouped ? '<p class="note-grey">已分兩組：日期、時段與方案請看上方各組，下方不再列全員合算的結果。</p>' : `<h3>日期日曆（№1–5 為前五名）</h3>
+    ${named.length ? calendarHtml(dates, (d) => dayOffGroups(validNamed, d), calPick, undefined, { total, hearts: tally, rank }) + calendarDetail(calPick, dayOffGroups(validNamed, calPick), who, undefined, total) : '<p class="empty">尚無資料</p>'}`}
     <details class="fold"><summary>最多人選的餐點／酒水</summary>
     <div class="chips">${topDishes.length ? topDishes.map((m) => `<span class="tag heat${dishVotes[m.id] / dishVotes[topDishes[0].id] > 0.75 ? " hot" : ""}" style="--v:${dishVotes[m.id] / dishVotes[topDishes[0].id]}">${esc(m.name)} ♡ <b>${dishVotes[m.id]}</b></span>`).join("") : '<span class="empty">尚無資料</span>'}</div></details>
     ${grouped ? "" : `    <h3>方案（1F、2F 全列，依全體 ${total} 人計算）</h3>
@@ -372,6 +368,10 @@ document.addEventListener("click", (e) => {
   if (b.dataset.scAct) return sc.action(b.dataset.scAct);
   if (b.dataset.scMenu) return sc.setMenu(b.dataset.scMenu);
   if (b.dataset.menuAct) return menuAct(b);
+  if (b.dataset.cal) {
+    calPick = calPick === b.dataset.cal ? "" : b.dataset.cal;
+    return scheduleRender();
+  }
   if (b.dataset.scope) {
     top5Scope = b.dataset.scope;
     top5Cfg.heads = 0; // a typed head count belongs to one audience; the placeholder shows the new default

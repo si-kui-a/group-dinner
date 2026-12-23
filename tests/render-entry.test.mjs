@@ -68,3 +68,9 @@ test("the old site splits with the same ranking as the open site (no cost-first 
   assert.ok(!/costFirst/.test(app), "app.js must not pass costFirst to splitTwoGroups");
   assert.ok(/兩組人數接近、愛心日期涵蓋多、每人均攤較低/.test(app), "ranking sentence matches the open site");
 });
+
+test("Top 5 dates render only as the calendar with rank badges, no list", () => {
+  assert.ok(/calendarHtml\(dates,[^\n]*rank/.test(app), "calendar gets the rank map");
+  assert.ok(!/class="slots"/.test(app), "no Top 5 date list");
+  assert.ok(/data-cal/.test(readFileSync(new URL("../view.js", import.meta.url), "utf8")), "cells are clickable");
+});
