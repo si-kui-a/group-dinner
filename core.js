@@ -115,20 +115,6 @@ export function availability(people, dates) {
   }));
 }
 
-// Who cannot make a day, split by how much of it they lose: the whole day, only before 20:00 (noon/early slot), or only after.
-// Counts are heads (a "+2" guest counts), names are nicks. Used by the calendar view.
-export function dayOffGroups(people, date) {
-  const out = { off: [], early: [], late: [], offN: 0, earlyN: 0, lateN: 0 };
-  people.forEach((p) => {
-    const hit = SLOTS.filter((s) => isBlocked(p, date, s.id)).map((s) => s.id);
-    if (!hit.length) return;
-    const k = hit.length === SLOTS.length ? "off" : hit.some((id) => id !== "eve") ? "early" : "late";
-    out[k].push(p.nick);
-    out[`${k}N`] += heads(p);
-  });
-  return out;
-}
-
 // A date anyone has marked as not possible (any slot, or its weekday) is dropped from the
 // fillable list, so nobody else can fill it in.
 export const openDates = (people, dates) =>
