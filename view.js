@@ -95,7 +95,7 @@ export const planCard =({ r, l }) => {
   return `<div class="card plan-card"><div class="card-head"><b class="pill-title">${planName(r)}</b><span class="meta">${r.n} 人・預算中位數 ${r.cap ?? "—"}/人${r.noon ? "" : `・${r.earlyCount}／${r.n} 人接受${EARLY_LABEL}`}</span></div>
     <table><tr><td>${r.floor === "1" && !r.ktv ? `1F 開放桌（${r.n} 人）不收包廂費<small class="hint">要 KTV 包廂請按上方「1F 加 KTV 包廂」</small>` : `${esc(r.roomName)}（${r.n} 人）每小時 ${r.roomRate} × ${r.hours} 小時`}<small class="hint">${r.floor === "1" ? (r.ktv ? "1F KTV 包廂費最多計 3 小時；費率暫比照 1F 座位區，待確認" : "") : r.early ? "2F 20:00 前完食，包廂只計 1 小時" : "2F 包廂最多計 3 小時，此處用大家「最長可待」的中位數"}</small></td><td></td><td class="num">${r.roomRaw}</td></tr>
     <tr><td>${head}<small class="hint">入場每人收一次；${r.creditable ? "可抵餐飲，不足仍收" : "不可抵餐飲"}${r.noon ? `；${FOOD_FROM}:00 後才供餐` : ""}</small></td><td></td><td class="num">${r.headRaw}</td></tr>
-    <tr><td>公關 ${r.hostessUnits} ${r.floor === "1" ? "× 10 分鐘（每 10 分鐘 260）" : "鐘（每鐘 1800）"}${hostNote}</td><td></td><td class="num">${r.hostessRaw}</td></tr></table>
+    <tr><td>公關 ${r.hostessUnits} ${r.floor === "1" ? `× 10 分鐘（每 10 分鐘 ${r.noon ? 180 : 260}${r.noon ? "，13–18 進場 6 節 1080" : ""}）` : "鐘（每鐘 1800）"}${hostNote}</td><td></td><td class="num">${r.hostessRaw}</td></tr></table>
     ${dishes}
     <table><tr><td>服務費 10%<small class="hint">以上各列皆為未含服務費的原價；服務費依實際點選項目計（未列入的超預算品項不計）</small></td><td></td><td class="num">${r.fee}</td></tr>${credit}</table>
     <div class="total"><span>合計 <b>${r.total}</b></span><span>每人 <b>${r.perPerson}</b></span>${saveTag}</div>
