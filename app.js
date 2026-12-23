@@ -1,5 +1,5 @@
 import { MENU } from "./menu-data.js";
-import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, median, dateRange, availability, attendeesOn, offSummary, commonDays, splitTwoGroups, groupTopPlans, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
+import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, withoutAlcohol, median, dateRange, availability, attendeesOn, offSummary, commonDays, splitTwoGroups, groupTopPlans, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { esc, planName, top5Card, splitTop5, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
 import { mountScrollFab } from "./scroll-fab.js";
 import { createStore, CONFIG_NICK } from "./store.js";
@@ -25,7 +25,8 @@ let extraNicks = (() => { try { return JSON.parse(localStorage.getItem(`gd:orgx:
 let finalNick = localStorage.getItem(`gd:final:${room}`) || "";
 let top5Scope = "all"; // Top 5 audience when the people are split: "all" | "A" | "B"
 let ktv1 = false; // UI-only (not saved: the server only stores hours/early/hostess): add the 1F KTV room fee
-let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0, dishes: 0 }; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
+const MENU_DRY = withoutAlcohol(MENU); // built once so the plan cache keeps keying on the same array
+let top5Cfg = { hostess: null, ktv: false, mode: "late", heads: 0, dishes: 0, wine: true }; // wine=false drops alcohol from the Top 5 menu; // UI-only: Top 5 has its own copy of the toggles, computed apart from the plan cards
 let viewMode = "late"; // UI-only (never saved): "late" | "early" | "noon" — which entry the floor cards show
 const modeOf = (p) => (p.early ? "early" : p.noon ? "noon" : "late");
 let timer = null;
@@ -216,7 +217,7 @@ function renderNow() {
   const dayPeople = scopeGroup ? planPeople.filter((p) => scopeGroup.nicks.includes(p.nick)) : planPeople;
   const modeFits = (m) => !scopeGroup || m === "late" || scopeGroup.slots.includes("noon") || (m === "early" && scopeGroup.slots.includes("early"));
   const typedN = !example && top5Cfg.heads > 0 ? top5Cfg.heads : 0;
-  const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, MENU, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN, dishes: top5Cfg.dishes }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
+  const plans5 = !dayPeople.length || !modeFits(top5Cfg.mode) ? [] : pickTop(topPlans(dayPeople, top5Cfg.wine ? MENU : MENU_DRY, { ...cfg, hostess: top5Cfg.hostess, ktv: top5Cfg.ktv, heads: typedN, dishes: top5Cfg.dishes }, 99).filter((p) => modeOf(p) === top5Cfg.mode), 5);
   const scopeName = scopeGroup ? ` · ${["第一組", "第二組"][scopeIdx]}（${scopeGroup.heads} 人）` : "";
 
 
@@ -226,7 +227,7 @@ function renderNow() {
   const groupCard = (g, i) => {
     const days = bestSplitDays(g, 2);
     const pl = g.plan ? `<p class="note-grey">建議 ${MODE_NAME[g.plan.mode]}・${esc(g.plan.label || "")}・約每人 $${Math.round(g.plan.perPerson)}</p>` : "";
-    const top = g.plan ? `<p class="note-grey">${["第一組","第二組"][i]}專屬 Top 5 菜單方案（只算本組成員的點菜與預算）：</p>${splitTop5(groupTopPlans(g, planPeople, MENU, { ...cfg }, 5))}` : "";
+    const top = g.plan ? `<p class="note-grey">${["第一組","第二組"][i]}專屬 Top 5 菜單方案（只算本組成員的點菜與預算）：</p>${splitTop5(groupTopPlans(g, planPeople, top5Cfg.wine ? MENU : MENU_DRY, { ...cfg }, 5))}` : "";
     const pick = days[0] ? `<p class="split-pick"><b>${dayLabel(days[0].date)} ${days[0].ranges.map(range).join("、")}</b>（本組建議日期與時段）</p>` : "";
     return `<div class="split-group"><p><b>${["第一組","第二組"][i]}・${g.heads} 人</b>：${g.nicks.map(who).join("、")}</p>${pick}${pl}${top}<p class="note-grey">共同可行 ${g.days.length} 天${g.hearts ? `，${g.hearts} 人的愛心日期落在其中` : ""}，以下為最推薦 Top ${days.length}（愛心優先、再比時段長短，時段已套用建議方案）</p><ul class="split-days">${days.map((d) => `<li>${dayLabel(d.date)} ${d.ranges.map(range).join("、")}${d.hearts ? " ♥" : ""}</li>`).join("")}</ul></div>`;
   };
@@ -266,6 +267,7 @@ function renderNow() {
     ${split && split.groups.length ? `<span class="seg cap" role="group" aria-label="Top 5 對象">${chip(`全員（${total} 人）`, !scopeGroup, 'data-scope="all"')}${chip(`第一組（${split.groups[0].heads} 人）`, scopeIdx === 0, 'data-scope="A"')}${chip(`第二組（${split.groups[1].heads} 人）`, scopeIdx === 1, 'data-scope="B"')}</span>` : ""}
     <div class="chips plan-filter">
       ${modeChips({ hostess: top5Cfg.hostess !== 0, ktv: top5Cfg.ktv, mode: top5Cfg.mode }, { hostess: 'data-top="hostess"', ktv: 'data-top="ktv"', mode: (m) => `data-top="${m}"` })}
+      <span class="seg" role="group" aria-label="酒水">${chip("有酒", top5Cfg.wine, 'data-top="wine"')}${chip("無酒", !top5Cfg.wine, 'data-top="dry"')}</span>
     </div>
     ${example ? "" : `<p class="note-grey"><label>試算人數 <input type="number" id="top5Heads" min="1" max="99" inputmode="numeric" placeholder="${scopeGroup ? scopeGroup.heads : total}" value="${typedN || ""}" style="width:4.5em"> 人</label>（留空＝${scopeGroup ? `這一組 ${scopeGroup.heads}` : `全員 ${total}`} 人）　<label>目標餐點數 <input type="number" id="top5Dishes" min="1" max="99" inputmode="numeric" placeholder="不限" value="${top5Cfg.dishes || ""}" style="width:4.5em"> 道</label>（留空＝不限；票數不足時依同一套加權補菜）${prefDays.length && !scopeGroup ? ` 各日期可成行：${prefDays.map((d) => `${+d.slice(5, 7)}/${+d.slice(8)} ${headCount(attendeesOn(named, d))} 人`).join("、")}` : ""}</p>`}
     <p class="note-grey">這組設定只影響本區 Top 5，與上方方案各自計算；每組右上角標示是否落在預算中位數區間。</p>
@@ -377,6 +379,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.top) {
     if (b.dataset.top === "hostess") top5Cfg.hostess = top5Cfg.hostess === 0 ? null : 0;
     else if (b.dataset.top === "ktv") top5Cfg.ktv = !top5Cfg.ktv;
+    else if (b.dataset.top === "wine" || b.dataset.top === "dry") top5Cfg.wine = b.dataset.top === "wine";
     else top5Cfg.mode = b.dataset.top;
     return scheduleRender();
   }
