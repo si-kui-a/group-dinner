@@ -53,7 +53,14 @@ export const top5Card = (p, i, all) => {
     <table>${row(`包廂／座位（計 ${p.hours} 小時）`, p.roomRaw)}${row("人頭費（每人入場收一次）", p.headRaw)}${row(`公關（${p.hostessUnits} ${p.floor === "1" ? "× 10 分鐘" : "鐘"}）`, p.hostessRaw)}<tr class="fee-sep"><td colspan="2"></td></tr>${row("餐點", p.foodRaw)}${row("酒水", p.drinkRaw)}${row("服務費 10%", p.fee)}${p.credit ? row('<span class="credit-pill">人頭費抵餐飲</span>', `<span class="credit-pill">−${p.credit}</span>`) : ""}</table>
     <div class="total"><span>合計 <b>${p.total}</b></span><span>每人 <b>${p.perPerson}</b></span></div></div>`;
 };
-export const planCard = ({ r, l }) => {
+// Compact Top 5 list inside one split group: rank, floor/time mode, per-head share, first dishes.
+export const splitTop5 = (plans) => !plans.length ? "" : `<ol class="split-top5">${plans.map((p) => {
+  const [cls, text] = STATUS[p.status];
+  const names = p.items.slice(0, 4).map((m) => esc(m.name)).join("、");
+  const more = p.items.length > 4 ? ` 等 ${p.items.length} 道` : "";
+  return `<li><b>${FLOOR_NAME[p.floor]} • ${modeLabel(p)}</b>・${esc(p.label)}・約每人 $${Math.round(p.perPerson)}<span class="st ${cls}">${text}</span><br><span class="note-grey">${names ? names + more : "只有固定費用"}</span></li>`;
+}).join("")}</ol>`;
+export const planCard =({ r, l }) => {
   const diff = (r.early || r.noon) && l ? l.perPerson - r.perPerson : 0;
   const saveTag = !(r.early || r.noon) ? "" : diff > 0 ? `<span class="save">省 ${diff} / 人</span>` : `<span class="note-grey">${r.noon ? "人頭費可抵餐飲，不一定更省" : "半價只限餐點"}</span>`;
   // Runner-up combos: collapsed by default; the pill row shows what differs from #1 (or the first 6 dishes).
