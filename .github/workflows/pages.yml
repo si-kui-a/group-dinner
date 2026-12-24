@@ -1,0 +1,40 @@
+name: Deploy to GitHub Pages
+
+# config.js and llms.txt are tracked, so nothing is generated here. The deploy only
+# adds ?v=<sha> to local URLs so browsers never mix old and new modules.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run unit tests
+        run: node --test tests/*.test.mjs
+      - name: Keep only the site files
+        run: |
+          mkdir _site
+          cp index.html app.js core.js store.js share-card.js scroll-fab.js view.js menu-data.js config.js style.css llms.txt _site/
+      - name: Stamp module and asset URLs with the commit sha
+        run: node tools/stamp_version.mjs _site "${GITHUB_SHA::7}"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
