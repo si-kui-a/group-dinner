@@ -1,6 +1,7 @@
 import { MENU } from "./menu-data.js";
 import { FINISH_BY, EARLY_LABEL, NOON_LABEL, FOOD_FROM, stayHours, slotWindow, clock, heads, headCount, MAX_EXTRA, SLOTS, WEEKDAYS, md, dayLabel, FLOOR_NAME, CAP_HOURS, withFee, budgetLow, withoutAlcohol, median, dateRange, availability, attendeesOn, dayOffGroups, offSummary, commonDays, splitTwoGroups, groupTopPlans, bestSplitDays, normalizePerson, plan, openDates, topSlots, topPlans, pickTop, upcoming, ymd } from "./core.js";
 import { calendarHtml, calendarDetail, esc, planName, STATUS, top5Card, splitTop5, planCard as planCardOf, setHtmlKeepOpen, validNick } from "./view.js";
+import { sanitizeCfg } from "./core.js";
 import { createShare } from "./share-card.js";
 import { mountScrollFab } from "./scroll-fab.js";
 import { createStore, CONFIG_NICK } from "./store.js";
@@ -301,7 +302,7 @@ async function poll() {
     if (sig === lastSig) return;
     lastSig = sig;
     const c =rows.find((r) => r.nick === CONFIG_NICK);
-    if (c) cfg = { ...cfg, ...c };
+    if (c) cfg = { ...cfg, ...sanitizeCfg(c) };
     people = rows.filter((r) => r.nick !== CONFIG_NICK).map(normalizePerson);
     renderOffDate();
     scheduleRender();
