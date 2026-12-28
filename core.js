@@ -376,6 +376,13 @@ export const HOSTESS_DEFAULT_2F = 1;
 export const BUDGET_MIN_HINT = 100;
 export const budgetLow = (b) => b > 0 && b < BUDGET_MIN_HINT;
 // Extra hostess units on top of the floor's own minimum: unset means the floor default, a number is taken as given.
+// The shared __config row is writable by any room member, so never trust its values: keep only a
+// whole hostess count 0..20 (anything else = floor default) and a real boolean for early.
+export const HOSTESS_MAX = 20;
+export function sanitizeCfg(c) {
+  const h = c && c.hostess;
+  return { early: c?.early === true, hostess: Number.isInteger(h) && h >= 0 && h <= HOSTESS_MAX ? h : null };
+}
 export const hostessExtra = (floor, cfg) => (cfg.hostess == null ? (floor === "2" ? HOSTESS_DEFAULT_2F : 0) : cfg.hostess || 0);
 const BEAM = 300;
 
